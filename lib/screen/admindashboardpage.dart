@@ -37,7 +37,7 @@ class _SuperAdminDashboardState extends State<SuperAdminDashboard> {
       _countMatching(db.collection('transactions').where('transfer_type', isEqualTo: 'verto'), 'status', 'pending'),
       _count(db.collectionGroup('bank_accounts').where('status', isEqualTo: 'pending')),
       _count(db.collection('withdrawals').where('status', isEqualTo: 'pending')),
-      _count(db.collection('fund_transactions').where('status', isEqualTo: 'SUCCESSFUL')),
+      _countMatching(db.collection('fund_transactions').where('provider', isEqualTo: 'MTN_MOMO'), 'status', 'successful'),
       _count(db.collection('paypal_wallet_topups').where('status', isEqualTo: 'SUCCESSFUL')),
     ]);
     return {
