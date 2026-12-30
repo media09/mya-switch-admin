@@ -147,7 +147,11 @@ class _KYCSubmissionsPageState extends State<KYCSubmissionsPage> {
           final docs = snapshot.data!.docs.where((doc) {
             if (_query.isEmpty) return true;
             final d = doc.data();
-            return (doc.id + ' ' + (d['user_id'] ?? '') .toString() + ' ' + (d['fullName'] ?? '') .toString() + ' ' + (d['email'] ?? '') .toString() + ' ' + (d['phone'] ?? '') .toString()).toLowerCase().contains(_query);
+            final uid = (d['user_id'] ?? '').toString();
+            final name = (d['fullName'] ?? '').toString();
+            final email = (d['email'] ?? '').toString();
+            final phone = (d['phone'] ?? '').toString();
+            return (doc.id + ' ' + uid + ' ' + name + ' ' + email + ' ' + phone).toLowerCase().contains(_query);
           }).toList();
           docs.sort((a, b) {
             final at = a.data()['timestamp']; final bt = b.data()['timestamp'];
