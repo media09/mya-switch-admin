@@ -10,6 +10,7 @@ class AdminOperationPolicy {
     'west_union',
     'transactions',
     'withdrawals',
+    'bank_accounts',
   };
 
   static bool isAutomaticTopUp(String collection) =>
