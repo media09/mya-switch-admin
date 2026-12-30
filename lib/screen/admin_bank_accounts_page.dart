@@ -51,7 +51,7 @@ class _AdminBankAccountsPageState extends State<AdminBankAccountsPage> {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('User bank accounts review')),
     body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-      stream: FirebaseFirestore.instance.collectionGroup('bank_accounts').limit(_limit).snapshots(),
+      stream: FirebaseFirestore.instance.collectionGroup('bank_accounts').where('status', isEqualTo: 'pending').limit(_limit).snapshots(),
       builder: (context, snapshot) {
         if (snapshot.hasError) return Center(child: Text('Unable to load bank accounts: ' + snapshot.error.toString()));
         if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
@@ -77,10 +77,16 @@ class _AdminBankAccountsPageState extends State<AdminBankAccountsPage> {
                   final profile=user.data?.data() ?? {};
                   return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text('ACCOUNT OWNER', style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.bold)),
-                    Text('Name: ' + (profile['fullName'] ?? '—').toString()),
-                    Text('Email: ' + (profile['email'] ?? '—').toString()),
-                    Text('Phone: ' + (profile['phone'] ?? '—').toString()),
                     Text('UID: ' + uid),
+                    ...profile.entries.where((entry) {
+                      final key = entry.key.toLowerCase();
+                      return !key.contains('password') && !key.contains('pin') &&
+                        !key.contains('token') && !key.contains('secret') &&
+                        !key.contains('private_key') && !key.contains('cvv') && !key.contains('cvc');
+                    }).map((entry) => Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 3),
+                      child: Text(entry.key + ': ' + _v(entry.value)),
+                    )),
                   ]);
                 }),
               const Divider(),
