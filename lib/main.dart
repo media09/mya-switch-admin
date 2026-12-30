@@ -16,6 +16,7 @@ import 'package:admin_switch/screen/PayoutMethodsManagementScreen.dart';
 import 'package:admin_switch/screen/admin_operations_page.dart';
 import 'package:admin_switch/screen/admin_bank_accounts_page.dart';
 import 'package:admin_switch/screen/admin_automatic_topups_page.dart';
+import 'package:admin_switch/screen/admin_audit_logs_page.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 
@@ -139,7 +140,10 @@ class MyApp extends StatelessWidget {
             builder = (context) =>
                 const AdminNavigationScaffold(child: BanksManagementPage());
             break; 
-            case '/bank_trans':
+            case '/audit_logs':
+            builder = (context) => const AdminNavigationScaffold(child: AdminAuditLogsPage());
+            break;
+          case '/bank_trans':
             builder = (context) =>
                 const AdminNavigationScaffold(child: AdminBankAccountsPage());
             break;
