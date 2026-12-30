@@ -19,7 +19,7 @@ class _AllUsersKYCStatusPageState extends State<AllUsersKYCStatusPage> {
 
   bool _sensitive(String key) {
     final k = key.toLowerCase();
-    return k.contains('password') || k == 'pin' || k.contains('token') ||
+    return k.contains('password') || k.contains('pin') || k.contains('cvv') || k.contains('cvc') || k.contains('token') ||
         k.contains('secret') || k.contains('private_key') || k.contains('pin_hash');
   }
 
