@@ -87,15 +87,20 @@ class AlertManagerController extends ChangeNotifier {
         for (final change in snapshot.docChanges) {
           final doc = change.doc;
           final key = entry.key + '_' + doc.id;
-          if (entry.key == 'transactions' && doc.data()['transfer_type'] != 'verto') continue;
+          final data = doc.data();
+          if (data == null) continue;
+          if (entry.key == 'transactions' && data['transfer_type'] != 'verto') continue;
           if (change.type == DocumentChangeType.removed || _readDocuments.contains(key)) {
-            changed = _unreadNotifications.removeWhere((item) =>
-                item.collection == entry.key && item.id == doc.id) > 0 || changed;
+            final existed = _unreadNotifications.any((item) =>
+                item.collection == entry.key && item.id == doc.id);
+            _unreadNotifications.removeWhere((item) =>
+                item.collection == entry.key && item.id == doc.id);
+            changed = existed || changed;
             continue;
           }
           final index = _unreadNotifications.indexWhere((item) =>
               item.collection == entry.key && item.id == doc.id);
-          final notification = NotificationEntry(id: doc.id, collection: entry.key, data: doc.data());
+          final notification = NotificationEntry(id: doc.id, collection: entry.key, data: data);
           if (index >= 0) {
             _unreadNotifications[index] = notification;
           } else {
@@ -122,8 +127,9 @@ class AlertManagerController extends ChangeNotifier {
         if (change.type != DocumentChangeType.added) continue;
         final key = change.doc.id;
         _readDocuments.add(key);
-        changed = _unreadNotifications.removeWhere((item) =>
-            item.collection + '_' + item.id == key) > 0 || changed;
+        final existed = _unreadNotifications.any((item) => item.collection + '_' + item.id == key);
+        _unreadNotifications.removeWhere((item) => item.collection + '_' + item.id == key);
+        changed = existed || changed;
       }
       if (changed) {
         notifyListeners();
