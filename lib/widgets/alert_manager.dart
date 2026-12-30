@@ -1,269 +1,194 @@
 import 'dart:async';
-import 'package:flutter/material.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:audioplayers/audioplayers.dart';
-import 'package:provider/provider.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-
+import 'package:provider/provider.dart';
 
 class AlertManagerController extends ChangeNotifier {
   final FirebaseFirestore firestore = FirebaseFirestore.instance;
   final AudioPlayer _player = AudioPlayer();
-
-  bool _isPlaying = false;
-  Timer? _stopTimer;
-
+  final List<StreamSubscription<dynamic>> _subscriptions = [];
+  StreamSubscription<void>? _playerCompleteSubscription;
   final List<NotificationEntry> _unreadNotifications = [];
+  final Set<String> _readDocuments = {};
+  Timer? _stopTimer;
+  bool _isPlaying = false;
+  bool _disposed = false;
+
   List<NotificationEntry> get unreadNotifications => List.unmodifiable(_unreadNotifications);
   int get unreadCount => _unreadNotifications.length;
 
-  final Set<String> _readDocuments = {};
-
   AlertManagerController() {
-    _init();
-
-    // Attach the player complete listener only once here: Icons.delete
-    _player.onPlayerComplete.listen((event) async {
-      if (_isPlaying) {
-        print('[AlertManager] 🔁 Replaying alert sound...');
-        await _player.play(AssetSource('sounds/alert.mp3'), volume: 1.0);
-      } else {
-        print('[AlertManager] Player complete but _isPlaying is false - no replay');
+    _playerCompleteSubscription = _player.onPlayerComplete.listen((_) async {
+      if (_isPlaying && !_disposed) {
+        try { await _player.play(AssetSource('sounds/alert.mp3'), volume: 1.0); } catch (_) {}
       }
     });
+    _init();
   }
 
+  Map<String, Query<Map<String, dynamic>>> _pendingQueries() => {
+    'kyc_submissions': firestore.collection('kyc_submissions').where('kycstatus', isEqualTo: 'pending').limit(30),
+    'mtn_payments': firestore.collection('mtn_payments').where('status', isEqualTo: 'pending').limit(30),
+    'west_union': firestore.collection('west_union').where('status', isEqualTo: 'pending').limit(30),
+    'withdrawals': firestore.collection('withdrawals').where('status', isEqualTo: 'pending').limit(30),
+    'transactions': firestore.collection('transactions').where('status', isEqualTo: 'pending').limit(50),
+  };
+
   Future<void> _init() async {
-    print('[AlertManager] Initializing...');
     await _loadReadDocuments();
     await _loadUnreadDocuments();
+    if (_disposed) return;
     _setupListeners();
-
-    if (_unreadNotifications.isNotEmpty) {
-      _startAlertSound();
-    }
+    if (_unreadNotifications.isNotEmpty) _startAlertSound();
   }
 
   Future<void> _loadReadDocuments() async {
-    print('[AlertManager] Fetching read_documents...');
-    final snapshot = await firestore.collection('read_documents').get();
-    for (final doc in snapshot.docs) {
-      _readDocuments.add(doc.id);
-      print('[AlertManager] READ_DOC_LOADED: ${doc.id}');
-    }
-    print('[AlertManager] DONE loading ${_readDocuments.length} read keys.');
-  }
-
-  void _checkAndStopAlertIfNone() {
-    if (_unreadNotifications.isEmpty && _isPlaying) {
-      print('[AlertManager] No unread notifications left — stopping alert sound.');
-      stopAlertSound();
+    try {
+      final snapshot = await firestore.collection('read_documents').limit(1000).get();
+      for (final doc in snapshot.docs) { _readDocuments.add(doc.id); }
+    } catch (error) {
+      debugPrint('Unable to load notification read-state: ' + error.toString());
     }
   }
 
   Future<void> _loadUnreadDocuments() async {
-    final collections = [
-      'kyc_submissions',
-      'mtn_payments',
-      'momo',
-      'om',
-      'camtel',
-      'fund_transactions',
-      'west_union',
-      'withdrawals',
-      'buy_unit',
-      'transactions',
-    ];
-
-    for (final col in collections) {
-      final snapshot = await firestore.collection(col).get();
-      for (final doc in snapshot.docs) {
-        final key = '${col}_${doc.id}';
-
-        if (!_readDocuments.contains(key)) {
-          final exists = _unreadNotifications.any((e) => e.id == doc.id && e.collection == col);
-          if (!exists) {
-            final data = doc.data();
-            // ignore: unnecessary_null_comparison
-            if (data == null) {
-              print('[AlertManager] WARNING: Document data null for $key; skipping');
-              continue;
-            }
-
-            _unreadNotifications.add(NotificationEntry(id: doc.id, collection: col, data: data));
-            print('[AlertManager] UNREAD_LOADED: $key');
-          } else {
-            print('[AlertManager] DUPLICATE_IGNORED: $key during load');
-          }
-        } else {
-          print('[AlertManager] SKIP_ALREADY_READ: $key during load');
-        }
+    final queries = _pendingQueries();
+    final entries = await Future.wait(queries.entries.map((entry) async {
+      try {
+        return MapEntry(entry.key, await entry.value.get());
+      } catch (error) {
+        debugPrint('Unable to load pending ' + entry.key + ': ' + error.toString());
+        return MapEntry<String, QuerySnapshot<Map<String, dynamic>>>(entry.key,
+            await firestore.collection(entry.key).limit(0).get());
+      }
+    }));
+    for (final result in entries) {
+      for (final doc in result.value.docs) {
+        final data = doc.data();
+        if (result.key == 'transactions' && data['transfer_type'] != 'verto') continue;
+        final key = result.key + '_' + doc.id;
+        if (_readDocuments.contains(key)) continue;
+        if (_unreadNotifications.any((item) => item.collection == result.key && item.id == doc.id)) continue;
+        _unreadNotifications.add(NotificationEntry(id: doc.id, collection: result.key, data: data));
       }
     }
-    notifyListeners();
+    if (!_disposed) notifyListeners();
   }
 
   void _setupListeners() {
-    final collections = [
-      'kyc_submissions',
-      'mtn_payments',
-      'momo',
-      'om',
-      'camtel',
-      'fund_transactions',
-      'west_union',
-      'withdrawals',
-      'buy_unit',
-      'transactions',
-    ];
-
-    for (final col in collections) {
-      firestore.collection(col).snapshots().listen((snapshot) {
-        print('[AlertManager] Listening live changes in: $col with ${snapshot.docChanges.length} changes');
-
+    for (final entry in _pendingQueries().entries) {
+      final subscription = entry.value.snapshots().listen((snapshot) {
+        if (_disposed) return;
+        var changed = false;
+        var added = false;
         for (final change in snapshot.docChanges) {
-          print('[AlertManager] CHANGE: $col/${change.doc.id} TYPE: ${change.type}');
-
-          if (change.type == DocumentChangeType.added) {
-            final doc = change.doc;
-            final key = '${col}_${doc.id}';
-
-            if (_readDocuments.contains(key)) {
-              print('[AlertManager] NEW_DOC_IGNORED_ALREADY_READ: $key');
-              continue;
-            }
-
-            final exists = _unreadNotifications.any((e) => e.id == doc.id && e.collection == col);
-            if (!exists) {
-              final data = doc.data();
-              if (data == null) {
-                print('[AlertManager] WARNING: Document data is null for $key; skipping');
-                continue;
-              }
-
-              print('[AlertManager] NEW_DOC_ALERT: $key');
-
-              _unreadNotifications.add(NotificationEntry(id: doc.id, collection: col, data: data));
-              notifyListeners();
-              _startAlertSound();
-            } else {
-              print('[AlertManager] NEW_DOC_DUPLICATE_IGNORED: $key');
-            }
+          final doc = change.doc;
+          final key = entry.key + '_' + doc.id;
+          if (entry.key == 'transactions' && doc.data()['transfer_type'] != 'verto') continue;
+          if (change.type == DocumentChangeType.removed || _readDocuments.contains(key)) {
+            changed = _unreadNotifications.removeWhere((item) =>
+                item.collection == entry.key && item.id == doc.id) > 0 || changed;
+            continue;
           }
+          final index = _unreadNotifications.indexWhere((item) =>
+              item.collection == entry.key && item.id == doc.id);
+          final notification = NotificationEntry(id: doc.id, collection: entry.key, data: doc.data());
+          if (index >= 0) {
+            _unreadNotifications[index] = notification;
+          } else {
+            _unreadNotifications.add(notification);
+            added = true;
+          }
+          changed = true;
         }
+        if (changed) {
+          notifyListeners();
+          if (added) _startAlertSound();
+          _checkAndStopAlertIfNone();
+        }
+      }, onError: (Object error) {
+        debugPrint('Pending notification listener failed for ' + entry.key + ': ' + error.toString());
       });
+      _subscriptions.add(subscription);
     }
 
-    firestore.collection('read_documents').snapshots().listen((snapshot) {
+    _subscriptions.add(firestore.collection('read_documents').snapshots().listen((snapshot) {
+      if (_disposed) return;
+      var changed = false;
       for (final change in snapshot.docChanges) {
+        if (change.type != DocumentChangeType.added) continue;
         final key = change.doc.id;
-
-        if (change.type == DocumentChangeType.added) {
-          if (!_readDocuments.contains(key)) {
-            print('[AlertManager] read_documents updated live: Added $key');
-            _readDocuments.add(key);
-
-            _unreadNotifications.removeWhere((e) => '${e.collection}_${e.id}' == key);
-            notifyListeners();
-
-            _checkAndStopAlertIfNone();
-          }
-        }
+        _readDocuments.add(key);
+        changed = _unreadNotifications.removeWhere((item) =>
+            item.collection + '_' + item.id == key) > 0 || changed;
       }
-    });
+      if (changed) {
+        notifyListeners();
+        _checkAndStopAlertIfNone();
+      }
+    }, onError: (Object error) {
+      debugPrint('Notification read-state listener failed: ' + error.toString());
+    }));
   }
 
   Future<void> _startAlertSound() async {
-    if (_isPlaying) {
-      print('[AlertManager] SOUND_ALREADY_PLAYING - skipping restart');
-      return;
-    }
-
-    if (_unreadNotifications.isEmpty) {
-      print('[AlertManager] No unread notifications, not starting alert sound.');
-      return;
-    }
-
+    if (_disposed || _isPlaying || _unreadNotifications.isEmpty) return;
     _isPlaying = true;
     _stopTimer?.cancel();
-
     try {
-      print('[AlertManager] 🔔 Playing alert sound...');
       await _player.play(AssetSource('sounds/alert.mp3'), volume: 1.0);
-    } catch (e) {
-      print('[AlertManager] SOUND_ERROR: $e');
+    } catch (error) {
+      debugPrint('Notification sound failed: ' + error.toString());
     }
+    _stopTimer = Timer(const Duration(seconds: 30), stopAlertSound);
+  }
 
-    _stopTimer = Timer(const Duration(seconds: 30), () {
-      print('[AlertManager] 30 seconds elapsed - auto stopping alert sound.');
-      stopAlertSound();
-    });
+  void _checkAndStopAlertIfNone() {
+    if (_unreadNotifications.isEmpty && _isPlaying) stopAlertSound();
   }
 
   void stopAlertSound() {
     _stopTimer?.cancel();
-    _player.stop();
     _isPlaying = false;
-    print('[AlertManager] 🔕 Alert sound stopped');
-    notifyListeners();
+    _player.stop();
+    if (!_disposed) notifyListeners();
   }
 
   Future<void> markAsRead(NotificationEntry entry) async {
-    final key = '${entry.collection}_${entry.id}';
-    print('[AlertManager] ✅ markAsRead() STARTED for $key');
-
+    final key = entry.collection + '_' + entry.id;
+    _unreadNotifications.removeWhere((item) =>
+        item.collection == entry.collection && item.id == entry.id);
+    _readDocuments.add(key);
+    if (!_disposed) notifyListeners();
+    _checkAndStopAlertIfNone();
     try {
-      _unreadNotifications.removeWhere((e) => e.id == entry.id && e.collection == entry.collection);
-      print('[AlertManager] ✅ Removed locally: $key');
-
       await firestore.collection('read_documents').doc(key).set({
         'collection': entry.collection,
         'docId': entry.id,
         'readAt': FieldValue.serverTimestamp(),
       });
-      print('[AlertManager] ✅ Written to read_documents: $key');
-
-      _readDocuments.add(key);
-      print('[AlertManager] ✅ Added to memory: $key');
-
-      notifyListeners();
-
-      _checkAndStopAlertIfNone();
-    } catch (e) {
-      print('[AlertManager][ERROR] markAsRead failed: $e');
-    }
-  }
-
-  Future<void> deleteNotification(NotificationEntry entry) async {
-    final key = '${entry.collection}_${entry.id}';
-    print('[AlertManager] ❌ deleteNotification() STARTED for $key');
-
-    try {
-      await firestore.collection(entry.collection).doc(entry.id).delete();
-      print('[AlertManager] ❌ Firestore deleted: $key');
-
-      _unreadNotifications.removeWhere((e) => e.id == entry.id && e.collection == entry.collection);
-      print('[AlertManager] ❌ Removed locally: $key');
-
-      notifyListeners();
-
-      _checkAndStopAlertIfNone();
-    } catch (e) {
-      print('[AlertManager][ERROR] deleteNotification failed: $e');
+    } catch (error) {
+      debugPrint('Unable to save notification read-state: ' + error.toString());
     }
   }
 
   void showNotificationDialog(BuildContext context) {
-    print('[AlertManager] 📣 Showing notification dialog');
-    showDialog(
+    showDialog<void>(
       context: context,
-      builder: (context) {
-        return ChangeNotifierProvider.value(
-          value: this,
-          child: const _NotificationDialog(),
-        );
-      },
+      builder: (context) => ChangeNotifierProvider.value(value: this, child: const _NotificationDialog()),
     );
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _stopTimer?.cancel();
+    for (final subscription in _subscriptions) { subscription.cancel(); }
+    _playerCompleteSubscription?.cancel();
+    _player.dispose();
+    super.dispose();
   }
 }
 
@@ -271,108 +196,69 @@ class NotificationEntry {
   final String id;
   final String collection;
   final Map<String, dynamic> data;
-
-  NotificationEntry({
-    required this.id,
-    required this.collection,
-    required this.data,
-  });
+  NotificationEntry({required this.id, required this.collection, required this.data});
 }
 
 class AlertBell extends StatelessWidget {
   const AlertBell({super.key});
-
   @override
   Widget build(BuildContext context) {
-    final alertManager = Provider.of<AlertManagerController>(context);
-
+    final manager = Provider.of<AlertManagerController>(context);
     return GestureDetector(
-      onTap: () {
-        alertManager.showNotificationDialog(context);
-      },
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          const Icon(Icons.notifications, size: 30),
-          if (alertManager.unreadCount > 0)
-            Positioned(
-              right: -4,
-              top: -4,
-              child: Container(
-                padding: const EdgeInsets.all(5),
-                decoration: const BoxDecoration(color: Colors.red, shape: BoxShape.circle),
-                constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
-                child: Text(
-                  alertManager.unreadCount.toString(),
-                  style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
-                ),
-              ),
-            ),
-        ],
-      ),
+      onTap: () => manager.showNotificationDialog(context),
+      child: Stack(clipBehavior: Clip.none, children: [
+        const Icon(Icons.notifications, size: 30),
+        if (manager.unreadCount > 0) Positioned(
+          right: -4, top: -4,
+          child: Container(
+            padding: const EdgeInsets.all(5),
+            decoration: const BoxDecoration(color: Colors.red, shape: BoxShape.circle),
+            constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
+            child: Text(manager.unreadCount.toString(), style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
+          ),
+        ),
+      ]),
     );
   }
 }
 
 class _NotificationDialog extends StatelessWidget {
   const _NotificationDialog();
-
   @override
   Widget build(BuildContext context) {
-    final alertManager = Provider.of<AlertManagerController>(context);
-    print('[AlertManager] 📬 Building Notification Dialog');
-
+    final manager = Provider.of<AlertManagerController>(context);
     return AlertDialog(
-      title: const Text('New Notifications'),
+      title: const Text('Pending review alerts'),
       content: SizedBox(
-        width: double.maxFinite,
-        height: 300,
-        child: alertManager.unreadNotifications.isEmpty
-            ? const Center(child: Text('No new notifications'))
-            : ListView.builder(
-  itemCount: alertManager.unreadNotifications.length,
-  itemBuilder: (context, index) {
-    final entry = alertManager.unreadNotifications[index];
-    return Card(
-      child: ListTile(
-        title: Text('Collection: ${entry.collection}'),
-        subtitle: Text('Doc ID: ${entry.id}'),
-        onTap: () {
-          Clipboard.setData(ClipboardData(text: entry.id));
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Copied Doc ID to clipboard')),
-          );
-        },
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            IconButton(
-              icon: const Icon(Icons.check, color: Colors.green),
-              onPressed: () async {
-                await alertManager.markAsRead(entry);
-                if (alertManager.unreadCount == 0) {
-                  alertManager.stopAlertSound();
-                  Navigator.of(context).pop();
-                }
+        width: double.maxFinite, height: 320,
+        child: manager.unreadNotifications.isEmpty
+          ? const Center(child: Text('No pending review alerts'))
+          : ListView.builder(
+              itemCount: manager.unreadNotifications.length,
+              itemBuilder: (context, index) {
+                final entry = manager.unreadNotifications[index];
+                final name = entry.data['fullName'] ?? entry.data['user_name'] ?? entry.data['sender_name'] ?? 'User';
+                return Card(child: ListTile(
+                  title: Text(entry.collection.replaceAll('_', ' ').toUpperCase()),
+                  subtitle: Text(name.toString() + ' • ' + entry.id),
+                  onTap: () {
+                    Clipboard.setData(ClipboardData(text: entry.id));
+                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Record ID copied')));
+                  },
+                  trailing: IconButton(
+                    icon: const Icon(Icons.check, color: Colors.green),
+                    tooltip: 'Mark as read',
+                    onPressed: () async {
+                      await manager.markAsRead(entry);
+                      if (manager.unreadCount == 0 && context.mounted) Navigator.of(context).pop();
+                    },
+                  ),
+                ));
               },
             ),
-            // Delete button is commented out for now
-          ],
-        ),
-      ),
-    );
-  },
-),
-
       ),
       actions: [
-        TextButton(
-          onPressed: () {
-            alertManager.stopAlertSound();
-            Navigator.of(context).pop();
-          },
-          child: const Text('Stop Alert'),
-        ),
+        TextButton(onPressed: () { manager.stopAlertSound(); Navigator.of(context).pop(); }, child: const Text('Stop alert')),
       ],
     );
   }
