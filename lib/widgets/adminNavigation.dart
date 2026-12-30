@@ -23,15 +23,15 @@ class _AdminNavigationScaffoldState extends State<AdminNavigationScaffold>
 
   final List<_NavItem> _navItems = [
     _NavItem('Dashboard', Icons.dashboard, '/dashboard'),
-    _NavItem('Transfer', Icons.directions_transit_filled_rounded, '/fundTransfer'),
+    _NavItem('Verto Transfers', Icons.directions_transit_filled_rounded, '/fundTransfer'),
     _NavItem('KYC Submissions', Icons.verified_user, '/kyc_submissions'),
     _NavItem('Users', Icons.people, '/users'),
-    _NavItem('Transactions', Icons.swap_horiz, '/transactions'),
-    _NavItem('Funding Trans', Icons.swap_horiz, '/funding'),
+    _NavItem('Wallet Services', Icons.swap_horiz, '/transactions'),
+    _NavItem('Automatic Top-ups', Icons.account_balance_wallet, '/funding'),
     _NavItem('Western Send', Icons.credit_card, '/western_send'),
     _NavItem('Western Receive', Icons.credit_card, '/western_receive'),
-    _NavItem('MoMo ⇆ OM', Icons.transfer_within_a_station, '/momo_om'),
-    _NavItem('MTN ⇆ Orange', Icons.transfer_within_a_station, '/mtn_orange'),
+    _NavItem('Legacy MoMo / OM', Icons.history, '/momo_om'),
+    _NavItem('Legacy Airtime', Icons.history, '/mtn_orange'),
     _NavItem('MYA SWITCH Fees', Icons.monetization_on, '/fees'),
     _NavItem('Withdrawals', Icons.money, '/withdrawals'),
     _NavItem('Payout Methods', Icons.money, '/PayoutMethodsManagement'),
@@ -228,7 +228,7 @@ class _AdminNavigationScaffoldState extends State<AdminNavigationScaffold>
                                                   Icons.receipt_long,
                                                   color: Colors.white70),
                                               title: const Text(
-                                                'Bank Transactions',
+                                                'User Bank Accounts',
                                                 style: TextStyle(
                                                     color: Colors.white70),
                                               ),
