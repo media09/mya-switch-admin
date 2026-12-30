@@ -34,6 +34,7 @@ class _AdminNavigationScaffoldState extends State<AdminNavigationScaffold>
     _NavItem('Legacy Airtime', Icons.history, '/mtn_orange'),
     _NavItem('MYA SWITCH Fees', Icons.monetization_on, '/fees'),
     _NavItem('Withdrawals', Icons.money, '/withdrawals'),
+    _NavItem('Audit Logs', Icons.history, '/audit_logs'),
     _NavItem('Payout Methods', Icons.money, '/PayoutMethodsManagement'),
   ];
 
