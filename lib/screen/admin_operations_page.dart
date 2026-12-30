@@ -1,6 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:firebase_storage/firebase_storage.dart';
+import 'package:open_url/open_url.dart';
 import '../services/admin_service.dart';
 
 class AdminOperationsPage extends StatefulWidget {
@@ -106,10 +108,25 @@ class _AdminOperationsPageState extends State<AdminOperationsPage> {
 
   Widget _field(String key, dynamic value) {
     if (_sensitive(key)) return const SizedBox.shrink();
+    var displayValue = _format(value);
+    if (key.toLowerCase() == 'cardnumber' && value != null) {
+      final digits = value.toString().replaceAll(RegExp(r'\\D'), '');
+      displayValue = digits.length >= 4 ? '•••• •••• •••• ' + digits.substring(digits.length - 4) : '••••';
+    }
+    final pathField = key.toLowerCase().contains('storagepath') || key.toLowerCase().contains('documenturl') || key.toLowerCase().contains('proof');
+    final canOpen = value is String && (value.startsWith('http') || pathField);
     return Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Row(
       crossAxisAlignment: CrossAxisAlignment.start, children: [
         SizedBox(width: 155, child: Text(key, style: const TextStyle(color: Color(0xFFF6A623), fontWeight: FontWeight.w600))),
-        Expanded(child: SelectableText(_format(value))),
+        Expanded(child: SelectableText(displayValue)),
+        if (canOpen) IconButton(icon: const Icon(Icons.open_in_new, color: Color(0xFFF6A623)), onPressed: () async {
+          try {
+            final link = value.startsWith('http') ? value : await FirebaseStorage.instance.ref(value).getDownloadURL();
+            await openUrl(link);
+          } catch (e) {
+            if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Unable to open attachment: ' + e.toString())));
+          }
+        }),
       ]));
   }
 
@@ -214,7 +231,7 @@ class _AdminOperationsPageState extends State<AdminOperationsPage> {
             final d = doc.data();
             final state = (d['status'] ?? d['payment_status'] ?? '').toString().toLowerCase();
             final statusOk = _status == 'all' || state == _status || (_status == 'pending' && ['initiating','processing','awaiting_manual_payout','pending_approval'].contains(state));
-            final operationOk = widget.collection != 'mtn_payments' || _operation == 'all' || d['service_type'] == _operation || d['type'] == _operation;
+            final operationOk = widget.collection != 'mtn_payments' || _operation == 'all' || d['service_type'] == _operation || d['type'] == _operation || (_operation == 'prepaid_card' && d['card'] != null);
             final text = (doc.id + ' ' + d.toString()).toLowerCase();
             return statusOk && operationOk && (_term.isEmpty || text.contains(_term));
           }).toList();
