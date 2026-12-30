@@ -22,6 +22,7 @@ import 'package:admin_switch/screen/banks_management_page.dart';
 import 'package:admin_switch/screen/bank_trans.dart';
 import 'package:admin_switch/screen/fund_transfer.dart';
 import 'package:admin_switch/screen/PayoutMethodsManagementScreen.dart';
+import 'package:admin_switch/screen/admin_operations_page.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 
@@ -100,7 +101,7 @@ class MyApp extends StatelessWidget {
 
             case '/fundTransfer':
             builder = (context) =>
-                const AdminNavigationScaffold(child: fundTransfer());
+                const AdminNavigationScaffold(child: AdminOperationsPage(collection: 'transactions', title: 'Verto transfers'));
             break;
 
           case '/kyc_submissions':
@@ -113,11 +114,11 @@ class MyApp extends StatelessWidget {
             break;
           case '/transactions':
             builder = (context) =>
-                const AdminNavigationScaffold(child: MtnToPrepaidCardPage());
+                const AdminNavigationScaffold(child: AdminOperationsPage(collection: 'mtn_payments', title: 'Wallet-funded services'));
             break;
             case '/funding':
             builder = (context) =>
-                const AdminNavigationScaffold(child: Funding());
+                const AdminNavigationScaffold(child: AdminOperationsPage(collection: 'fund_transactions', title: 'Automatic wallet top-ups', automatic: true));
             break;
           case '/western_send':
             builder = (context) => const AdminNavigationScaffold(
@@ -129,11 +130,11 @@ class MyApp extends StatelessWidget {
             break;
           case '/momo_om':
             builder =
-                (context) => const AdminNavigationScaffold(child: MomoOm());
+                (context) => const AdminNavigationScaffold(child: AdminOperationsPage(collection: 'momo', title: 'Legacy MoMo / OM records'));
             break;
           case '/mtn_orange':
             builder =
-                (context) => const AdminNavigationScaffold(child: MtnOrange());
+                (context) => const AdminNavigationScaffold(child: AdminOperationsPage(collection: 'buy_unit', title: 'Legacy airtime records'));
             break;
           case '/fees':
             builder = (context) =>
@@ -141,7 +142,7 @@ class MyApp extends StatelessWidget {
             break;
           case '/withdrawals':
             builder = (context) =>
-                const AdminNavigationScaffold(child: WithdrawPageTrans());
+                const AdminNavigationScaffold(child: AdminOperationsPage(collection: 'withdrawals', title: 'Wallet withdrawals'));
             break;
             case '/banks_management':
             builder = (context) =>
