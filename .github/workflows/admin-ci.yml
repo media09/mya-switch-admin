@@ -1,7 +1,7 @@
 name: MYA SWITCH Admin CI
 
 concurrency:
-  group: mya-switch-admin-ci-\${{ github.ref }}
+  group: mya-switch-admin-ci-${{ github.ref }}
   cancel-in-progress: true
 
 on:
