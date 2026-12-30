@@ -9,9 +9,10 @@ class AdminOperationsPage extends StatefulWidget {
   final String? typeFilter;
   final String? typeValue;
   final bool automatic;
+  final bool showAppBar;
   const AdminOperationsPage({
     super.key, required this.collection, required this.title,
-    this.typeFilter, this.typeValue, this.automatic = false,
+    this.typeFilter, this.typeValue, this.automatic = false, this.showAppBar = true,
   });
 
   @override
@@ -176,7 +177,7 @@ class _AdminOperationsPageState extends State<AdminOperationsPage> {
   Widget build(BuildContext context) {
     Query<Map<String, dynamic>> query = FirebaseFirestore.instance.collection(widget.collection);
     if (widget.typeFilter != null) query = query.where(widget.typeFilter!, isEqualTo: widget.typeValue);
-    return Scaffold(appBar: AppBar(title: Text(widget.title)), body: Padding(
+    return Scaffold(appBar: widget.showAppBar ? AppBar(title: Text(widget.title)) : null, body: Padding(
       padding: const EdgeInsets.all(16), child: Column(children: [
         TextField(controller: _search, decoration: const InputDecoration(prefixIcon: Icon(Icons.search), labelText: 'Search transaction, user, phone or reference', border: OutlineInputBorder()),
           onChanged: (v) => setState(() => _term = v.trim().toLowerCase())),
