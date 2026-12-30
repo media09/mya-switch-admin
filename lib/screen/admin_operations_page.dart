@@ -137,8 +137,11 @@ class _AdminOperationsPageState extends State<AdminOperationsPage> {
     final uid = (data['user_id'] ?? data['userId'] ?? '').toString();
     final status = (data['status'] ?? data['payment_status'] ?? 'unknown').toString().toLowerCase();
     final reviewableStatus = status == 'pending' ||
-      (widget.collection == 'transactions' && status == 'processing') ||
-      (widget.collection == 'withdrawals' && ['approved', 'processing'].contains(status));
+      (widget.collection == 'transactions' && (status == 'processing' || (status == 'failed' && data['refunded'] != true))) ||
+      (widget.collection == 'withdrawals' && (['approved', 'processing'].contains(status) || (['rejected', 'failed'].contains(status) && data['refunded'] != true))) ||
+      (widget.collection == 'mtn_payments' && status == 'rejected' && data['refunded'] != true) ||
+      (widget.collection == 'west_union' && data['type'] == 'send' && status == 'rejected' && data['refunded'] != true) ||
+      (widget.collection == 'west_union' && data['type'] == 'receive' && status == 'approved' && data['credited'] != true);
     final canReview = !widget.automatic && reviewableStatus && AdminOperationPolicy.requiresAdminApproval(
       widget.collection,
       operationType: (data['transfer_type'] ?? data['type'])?.toString(),
@@ -175,6 +178,16 @@ class _AdminOperationsPageState extends State<AdminOperationsPage> {
         if (canReview) ...[
           const SizedBox(height: 12),
           if (isReceive) const Text('Approval credits the wallet. Verify the MTCN with the provider first.', style: TextStyle(color: Colors.orange)),
+          if (isReceive && status == 'approved' && data['credited'] != true)
+            SizedBox(width: double.infinity, child: FilledButton(onPressed: _working.contains(doc.id) ? null : () => _act(doc, 'approved'), child: const Text('Reconcile wallet credit')))
+          else if (isReceive) ...[
+            const SizedBox(height: 4),
+          ] else if (status == 'rejected' && data['refunded'] != true && ['mtn_payments', 'west_union'].contains(widget.collection))
+            SizedBox(width: double.infinity, child: FilledButton(onPressed: _working.contains(doc.id) ? null : () => _act(doc, 'rejected'), child: const Text('Reconcile wallet refund')))
+          else if (status == 'failed' && data['refunded'] != true && widget.collection == 'transactions')
+            SizedBox(width: double.infinity, child: FilledButton(onPressed: _working.contains(doc.id) ? null : () => _act(doc, 'failed'), child: const Text('Reconcile wallet refund')))
+          else if (['rejected', 'failed'].contains(status) && data['refunded'] != true && widget.collection == 'withdrawals')
+            SizedBox(width: double.infinity, child: FilledButton(onPressed: _working.contains(doc.id) ? null : () => _act(doc, status), child: const Text('Reconcile wallet refund')));
           if (widget.collection == 'transactions') Wrap(spacing: 8, children: [
             OutlinedButton(onPressed: _working.contains(doc.id) ? null : () => _act(doc, 'processing'), child: const Text('Processing')),
             FilledButton(onPressed: _working.contains(doc.id) ? null : () => _act(doc, 'approved'), child: const Text('Mark successful')),
