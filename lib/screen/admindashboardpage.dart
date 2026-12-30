@@ -21,15 +21,20 @@ class _SuperAdminDashboardState extends State<SuperAdminDashboard> {
     return result.count ?? 0;
   }
 
+  Future<int> _countMatching(Query<Map<String, dynamic>> query, String field, String value) async {
+    final snapshot = await query.limit(500).get();
+    return snapshot.docs.where((doc) => (doc.data()[field] ?? '').toString().toLowerCase() == value).length;
+  }
+
   Future<Map<String, int>> _loadSummary() async {
     final db = FirebaseFirestore.instance;
     final results = await Future.wait<int>([
       _count(db.collection('users')),
       _count(db.collection('kyc_submissions').where('kycstatus', isEqualTo: 'pending')),
       _count(db.collection('mtn_payments').where('status', isEqualTo: 'pending')),
-      _count(db.collection('west_union').where('type', isEqualTo: 'send').where('status', isEqualTo: 'pending')),
-      _count(db.collection('west_union').where('type', isEqualTo: 'receive').where('status', isEqualTo: 'pending')),
-      _count(db.collection('transactions').where('transfer_type', isEqualTo: 'verto').where('status', isEqualTo: 'pending')),
+      _countMatching(db.collection('west_union').where('type', isEqualTo: 'send'), 'status', 'pending'),
+      _countMatching(db.collection('west_union').where('type', isEqualTo: 'receive'), 'status', 'pending'),
+      _countMatching(db.collection('transactions').where('transfer_type', isEqualTo: 'verto'), 'status', 'pending'),
       _count(db.collectionGroup('bank_accounts').where('status', isEqualTo: 'pending')),
       _count(db.collection('withdrawals').where('status', isEqualTo: 'pending')),
       _count(db.collection('fund_transactions').where('status', isEqualTo: 'SUCCESSFUL')),
