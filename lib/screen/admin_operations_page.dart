@@ -180,32 +180,33 @@ class _AdminOperationsPageState extends State<AdminOperationsPage> {
           if (isReceive) const Text('Approval credits the wallet. Verify the MTCN with the provider first.', style: TextStyle(color: Colors.orange)),
           if (isReceive && status == 'approved' && data['credited'] != true)
             SizedBox(width: double.infinity, child: FilledButton(onPressed: _working.contains(doc.id) ? null : () => _act(doc, 'approved'), child: const Text('Reconcile wallet credit')))
-          else if (isReceive) ...[
-            const SizedBox(height: 4),
-          ] else if (status == 'rejected' && data['refunded'] != true && ['mtn_payments', 'west_union'].contains(widget.collection))
+          else if (status == 'rejected' && data['refunded'] != true && widget.collection == 'mtn_payments')
+            SizedBox(width: double.infinity, child: FilledButton(onPressed: _working.contains(doc.id) ? null : () => _act(doc, 'rejected'), child: const Text('Reconcile wallet refund')))
+          else if (status == 'rejected' && data['refunded'] != true && widget.collection == 'west_union' && (data['wallet_debited'] == true || data['payment_method'] == 'fund_account'))
             SizedBox(width: double.infinity, child: FilledButton(onPressed: _working.contains(doc.id) ? null : () => _act(doc, 'rejected'), child: const Text('Reconcile wallet refund')))
           else if (status == 'failed' && data['refunded'] != true && widget.collection == 'transactions')
             SizedBox(width: double.infinity, child: FilledButton(onPressed: _working.contains(doc.id) ? null : () => _act(doc, 'failed'), child: const Text('Reconcile wallet refund')))
           else if (['rejected', 'failed'].contains(status) && data['refunded'] != true && widget.collection == 'withdrawals')
-            SizedBox(width: double.infinity, child: FilledButton(onPressed: _working.contains(doc.id) ? null : () => _act(doc, status), child: const Text('Reconcile wallet refund')));
-          if (widget.collection == 'transactions') Wrap(spacing: 8, children: [
-            OutlinedButton(onPressed: _working.contains(doc.id) ? null : () => _act(doc, 'processing'), child: const Text('Processing')),
+            SizedBox(width: double.infinity, child: FilledButton(onPressed: _working.contains(doc.id) ? null : () => _act(doc, status), child: const Text('Reconcile wallet refund')))
+          else if (widget.collection == 'transactions') Wrap(spacing: 8, children: [
+            if (status == 'pending') OutlinedButton(onPressed: _working.contains(doc.id) ? null : () => _act(doc, 'processing'), child: const Text('Processing')),
             FilledButton(onPressed: _working.contains(doc.id) ? null : () => _act(doc, 'approved'), child: const Text('Mark successful')),
             TextButton(onPressed: _working.contains(doc.id) ? null : () => _act(doc, 'failed'), child: const Text('Fail & refund')),
-          ]) else if (widget.collection == 'withdrawals' && status == 'pending') Wrap(spacing: 8, children: [
+          ])
+          else if (widget.collection == 'withdrawals' && status == 'pending') Wrap(spacing: 8, children: [
             FilledButton(onPressed: _working.contains(doc.id) ? null : () => _act(doc, 'approved'), child: const Text('Approve')),
             OutlinedButton(onPressed: _working.contains(doc.id) ? null : () => _act(doc, 'processing'), child: const Text('Processing')),
             TextButton(onPressed: _working.contains(doc.id) ? null : () => _act(doc, 'rejected'), child: const Text('Reject & refund')),
-          ]) else if (widget.collection == 'withdrawals') Wrap(spacing: 8, children: [
+          ])
+          else if (widget.collection == 'withdrawals' && ['approved', 'processing'].contains(status)) Wrap(spacing: 8, children: [
             if (status == 'approved') OutlinedButton(onPressed: _working.contains(doc.id) ? null : () => _act(doc, 'processing'), child: const Text('Processing')),
             TextButton(onPressed: _working.contains(doc.id) ? null : () => _act(doc, 'failed'), child: const Text('Fail & refund')),
-          ]) else Row(children: [
+          ])
+          else if (widget.collection == 'mtn_payments' && status == 'pending' || widget.collection == 'west_union' && status == 'pending') Row(children: [
             Expanded(child: OutlinedButton(onPressed: _working.contains(doc.id) ? null : () => _act(doc, 'rejected'), child: const Text('Reject'))),
             const SizedBox(width: 12),
             Expanded(child: FilledButton(onPressed: _working.contains(doc.id) ? null : () => _act(doc, 'approved'), child: const Text('Approve'))),
           ]),
-          if (widget.collection == 'withdrawals' && ['approved', 'processing'].contains(status))
-            SizedBox(width: double.infinity, child: FilledButton(onPressed: _working.contains(doc.id) ? null : () => _act(doc, 'paid'), child: const Text('Mark paid'))),
         ],
         Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: () => Clipboard.setData(ClipboardData(text: doc.id)), icon: const Icon(Icons.copy), label: const Text('Copy record ID'))),
       ],
