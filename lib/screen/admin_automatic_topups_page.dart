@@ -22,7 +22,7 @@ class AdminAutomaticTopUpsPage extends StatelessWidget {
             style: TextStyle(color: Colors.orange), textAlign: TextAlign.center),
         ),
         Expanded(child: TabBarView(children: [
-          AdminOperationsPage(collection: 'fund_transactions', title: 'MTN top-ups', automatic: true, showAppBar: false),
+          AdminOperationsPage(collection: 'fund_transactions', title: 'MTN top-ups', typeFilter: 'provider', typeValue: 'MTN_MOMO', automatic: true, showAppBar: false),
           AdminOperationsPage(collection: 'paypal_wallet_topups', title: 'PayPal top-ups', automatic: true, showAppBar: false),
         ])),
       ]),
