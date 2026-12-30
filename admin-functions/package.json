@@ -1,0 +1,15 @@
+{
+  "name": "mya-switch-admin-functions",
+  "description": "MYA SWITCH Admin-only callable workflows",
+  "private": true,
+  "main": "index.js",
+  "engines": { "node": "22" },
+  "scripts": {
+    "lint": "node --check index.js && node --check admin_workflows.js",
+    "deploy": "firebase deploy --only functions:admin"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.6.1",
+    "firebase-functions": "^7.0.5"
+  }
+}
