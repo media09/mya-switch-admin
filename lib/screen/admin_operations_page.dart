@@ -110,7 +110,7 @@ class _AdminOperationsPageState extends State<AdminOperationsPage> {
     if (_sensitive(key)) return const SizedBox.shrink();
     var displayValue = _format(value);
     if (key.toLowerCase() == 'cardnumber' && value != null) {
-      final digits = value.toString().replaceAll(RegExp(r'\\D'), '');
+      final digits = value.toString().replaceAll(RegExp(r'\D'), '');
       displayValue = digits.length >= 4 ? '•••• •••• •••• ' + digits.substring(digits.length - 4) : '••••';
     }
     final pathField = key.toLowerCase().contains('storagepath') || key.toLowerCase().contains('documenturl') || key.toLowerCase().contains('proof');
