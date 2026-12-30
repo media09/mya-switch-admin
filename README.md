@@ -63,7 +63,8 @@ For web deployment, build and test the web target separately before configuring 
 ## Security notes
 
 - Server-side callables verify the Firebase Auth `admin` custom claim.
-- KYC and bank-account reviews are transactional and record reviewer identity and timestamps.
+- KYC and bank-account reviews are transactional and record reviewer UID/email, decision, reason and timestamps in the record and `admin_audit_logs`.
+- Financial review callables in the production backend record their processing UID, status, notes, timestamps and refund/payment references on the transaction record; Admin exposes those fields in the full detail view.
 - Wallet-funded rejections use the existing refund-aware `adminProcessWalletFundRequest` callable from the production backend.
 - Withdrawal and Verto actions use existing idempotent server-side callables from the production backend.
 - Western Union receive approval requires an independently verified provider reference.
