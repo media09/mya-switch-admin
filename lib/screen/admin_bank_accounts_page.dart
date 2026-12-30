@@ -51,7 +51,7 @@ class _AdminBankAccountsPageState extends State<AdminBankAccountsPage> {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('User bank accounts review')),
     body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-      stream: FirebaseFirestore.instance.collectionGroup('bank_accounts').where('status', isEqualTo: 'pending').limit(_limit).snapshots(),
+      stream: FirebaseFirestore.instance.collectionGroup('bank_accounts').orderBy('createdAt', descending: true).limit(_limit).snapshots(),
       builder: (context, snapshot) {
         if (snapshot.hasError) return Center(child: Text('Unable to load bank accounts: ' + snapshot.error.toString()));
         if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
