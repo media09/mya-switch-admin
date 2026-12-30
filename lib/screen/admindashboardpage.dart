@@ -27,8 +27,10 @@ class _SuperAdminDashboardState extends State<SuperAdminDashboard> {
       _count(db.collection('users')),
       _count(db.collection('kyc_submissions').where('kycstatus', isEqualTo: 'pending')),
       _count(db.collection('mtn_payments').where('status', isEqualTo: 'pending')),
-      _count(db.collection('west_union').where('status', isEqualTo: 'pending')),
+      _count(db.collection('west_union').where('type', isEqualTo: 'send').where('status', isEqualTo: 'pending')),
+      _count(db.collection('west_union').where('type', isEqualTo: 'receive').where('status', isEqualTo: 'pending')),
       _count(db.collection('transactions').where('transfer_type', isEqualTo: 'verto').where('status', isEqualTo: 'pending')),
+      _count(db.collectionGroup('bank_accounts').where('status', isEqualTo: 'pending')),
       _count(db.collection('withdrawals').where('status', isEqualTo: 'pending')),
       _count(db.collection('fund_transactions').where('status', isEqualTo: 'SUCCESSFUL')),
       _count(db.collection('paypal_wallet_topups').where('status', isEqualTo: 'SUCCESSFUL')),
@@ -37,11 +39,13 @@ class _SuperAdminDashboardState extends State<SuperAdminDashboard> {
       'users': results[0],
       'kyc': results[1],
       'walletServices': results[2],
-      'westernUnion': results[3],
-      'verto': results[4],
-      'withdrawals': results[5],
-      'mtnTopups': results[6],
-      'paypalTopups': results[7],
+      'westernSend': results[3],
+      'westernReceive': results[4],
+      'verto': results[5],
+      'bankAccounts': results[6],
+      'withdrawals': results[7],
+      'mtnTopups': results[8],
+      'paypalTopups': results[9],
     };
   }
 
@@ -81,16 +85,18 @@ class _SuperAdminDashboardState extends State<SuperAdminDashboard> {
         ));
         if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
         final d = snapshot.data!;
-        return RefreshIndicator(onRefresh: () async => setState(() => _summary = _loadSummary()),
+        return RefreshIndicator(onRefresh: () async { final next = _loadSummary(); setState(() => _summary = next); await next; },
           child: ListView(padding: const EdgeInsets.all(20), children: [
             Text('Review required', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
             const SizedBox(height: 12),
             GridView.count(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), crossAxisCount: MediaQuery.of(context).size.width > 900 ? 3 : 2, childAspectRatio: 1.5, crossAxisSpacing: 12, mainAxisSpacing: 12, children: [
               _metric(context, 'Pending KYC', d['kyc']!, Icons.verified_user, '/kyc_submissions', attention: d['kyc']! > 0),
               _metric(context, 'Wallet services', d['walletServices']!, Icons.swap_horiz, '/transactions', attention: d['walletServices']! > 0),
-              _metric(context, 'Western Union', d['westernUnion']!, Icons.public, '/western_send', attention: d['westernUnion']! > 0),
+              _metric(context, 'Western Union send', d['westernSend']!, Icons.public, '/western_send', attention: d['westernSend']! > 0),
+              _metric(context, 'Western Union receive', d['westernReceive']!, Icons.download, '/western_receive', attention: d['westernReceive']! > 0),
               _metric(context, 'Verto transfers', d['verto']!, Icons.language, '/fundTransfer', attention: d['verto']! > 0),
               _metric(context, 'Withdrawals', d['withdrawals']!, Icons.account_balance_wallet, '/withdrawals', attention: d['withdrawals']! > 0),
+              _metric(context, 'Bank accounts review', d['bankAccounts']!, Icons.account_balance, '/bank_trans', attention: d['bankAccounts']! > 0),
               _metric(context, 'Registered users', d['users']!, Icons.people, '/users'),
             ]),
             const SizedBox(height: 24),
