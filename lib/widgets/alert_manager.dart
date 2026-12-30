@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -10,11 +11,13 @@ class AlertManagerController extends ChangeNotifier {
   final AudioPlayer _player = AudioPlayer();
   final List<StreamSubscription<dynamic>> _subscriptions = [];
   StreamSubscription<void>? _playerCompleteSubscription;
+  StreamSubscription<User?>? _authSubscription;
   final List<NotificationEntry> _unreadNotifications = [];
   final Set<String> _readDocuments = {};
   Timer? _stopTimer;
   bool _isPlaying = false;
   bool _disposed = false;
+  bool _initialized = false;
 
   List<NotificationEntry> get unreadNotifications => List.unmodifiable(_unreadNotifications);
   int get unreadCount => _unreadNotifications.length;
@@ -25,7 +28,36 @@ class AlertManagerController extends ChangeNotifier {
         try { await _player.play(AssetSource('sounds/alert.mp3'), volume: 1.0); } catch (_) {}
       }
     });
-    _init();
+    _authSubscription = FirebaseAuth.instance.authStateChanges().listen(_handleAuthState);
+  }
+
+  Future<void> _handleAuthState(User? user) async {
+    if (_disposed) return;
+    if (user == null) {
+      _resetForUnauthenticatedUser();
+      return;
+    }
+    try {
+      final token = await user.getIdTokenResult(true);
+      if (token.claims?['admin'] != true) {
+        _resetForUnauthenticatedUser();
+        return;
+      }
+      if (!_initialized) await _init();
+    } catch (error) {
+      debugPrint('Admin alert authorization failed: ' + error.toString());
+      _resetForUnauthenticatedUser();
+    }
+  }
+
+  void _resetForUnauthenticatedUser() {
+    for (final subscription in _subscriptions) { subscription.cancel(); }
+    _subscriptions.clear();
+    _initialized = false;
+    _unreadNotifications.clear();
+    _readDocuments.clear();
+    if (_isPlaying) stopAlertSound();
+    if (!_disposed) notifyListeners();
   }
 
   Map<String, Query<Map<String, dynamic>>> _pendingQueries() => {
@@ -41,6 +73,7 @@ class AlertManagerController extends ChangeNotifier {
     await _loadUnreadDocuments();
     if (_disposed) return;
     _setupListeners();
+    _initialized = true;
     if (_unreadNotifications.isNotEmpty) _startAlertSound();
   }
 
@@ -194,6 +227,7 @@ class AlertManagerController extends ChangeNotifier {
     _stopTimer?.cancel();
     for (final subscription in _subscriptions) { subscription.cancel(); }
     _playerCompleteSubscription?.cancel();
+    _authSubscription?.cancel();
     _player.dispose();
     super.dispose();
   }
