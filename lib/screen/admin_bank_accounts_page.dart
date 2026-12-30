@@ -12,6 +12,7 @@ class AdminBankAccountsPage extends StatefulWidget {
 
 class _AdminBankAccountsPageState extends State<AdminBankAccountsPage> {
   bool _busy = false;
+  int _limit = 50;
   Future<void> _review(String uid, String id, String decision) async {
     final controller = TextEditingController();
     final reason = await showDialog<String>(context: context, builder: (ctx) => AlertDialog(
@@ -50,7 +51,7 @@ class _AdminBankAccountsPageState extends State<AdminBankAccountsPage> {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('User bank accounts review')),
     body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-      stream: FirebaseFirestore.instance.collectionGroup('bank_accounts').snapshots(),
+      stream: FirebaseFirestore.instance.collectionGroup('bank_accounts').limit(_limit).snapshots(),
       builder: (context, snapshot) {
         if (snapshot.hasError) return Center(child: Text('Unable to load bank accounts: ' + snapshot.error.toString()));
         if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
@@ -60,7 +61,8 @@ class _AdminBankAccountsPageState extends State<AdminBankAccountsPage> {
           return (bt is Timestamp ? bt.millisecondsSinceEpoch : 0).compareTo(at is Timestamp ? at.millisecondsSinceEpoch : 0);
         });
         if (docs.isEmpty) return const Center(child: Text('No pending bank accounts.'));
-        return ListView.builder(padding: const EdgeInsets.all(16), itemCount: docs.length, itemBuilder: (context, index) {
+        return ListView.builder(padding: const EdgeInsets.all(16), itemCount: docs.length + (docs.length == _limit ? 1 : 0), itemBuilder: (context, index) {
+          if (index == docs.length) return OutlinedButton.icon(onPressed: () => setState(() => _limit += 50), icon: const Icon(Icons.expand_more), label: const Text('Load 50 more accounts'));
           final doc=docs[index]; final data=doc.data();
           final userRef=doc.reference.parent.parent;
           final uid=userRef?.id ?? (data['userId'] ?? '').toString();
