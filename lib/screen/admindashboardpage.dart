@@ -98,7 +98,7 @@ class _SuperAdminDashboardState extends State<SuperAdminDashboard> {
             const SizedBox(height: 12),
             GridView.count(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), crossAxisCount: MediaQuery.of(context).size.width > 900 ? 2 : 2, childAspectRatio: 1.8, crossAxisSpacing: 12, mainAxisSpacing: 12, children: [
               _metric(context, 'Successful MTN top-ups', d['mtnTopups']!, Icons.phone_android, '/funding'),
-              _metric(context, 'Successful PayPal top-ups', d['paypalTopups']!, Icons.paypal, '/funding'),
+              _metric(context, 'Successful PayPal top-ups', d['paypalTopups']!, Icons.payment, '/funding'),
             ]),
             const SizedBox(height: 12),
             const Text('Automatic top-ups are confirmed and credited by the payment backend. They never enter the administrator approval queue.'),
