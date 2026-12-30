@@ -115,7 +115,10 @@ class _AdminOperationsPageState extends State<AdminOperationsPage> {
     final data = doc.data();
     final uid = (data['user_id'] ?? data['userId'] ?? '').toString();
     final status = (data['status'] ?? data['payment_status'] ?? 'unknown').toString().toLowerCase();
-    final canReview = !widget.automatic && status == 'pending' &&
+    final reviewableStatus = status == 'pending' ||
+      (widget.collection == 'transactions' && status == 'processing') ||
+      (widget.collection == 'withdrawals' && ['approved', 'processing'].contains(status));
+    final canReview = !widget.automatic && reviewableStatus &&
       ['mtn_payments', 'west_union', 'transactions', 'withdrawals'].contains(widget.collection);
     final isReceive = widget.collection == 'west_union' && data['type'] == 'receive';
     return Card(margin: const EdgeInsets.only(bottom: 12), child: ExpansionTile(
@@ -173,7 +176,6 @@ class _AdminOperationsPageState extends State<AdminOperationsPage> {
   Widget build(BuildContext context) {
     Query<Map<String, dynamic>> query = FirebaseFirestore.instance.collection(widget.collection);
     if (widget.typeFilter != null) query = query.where(widget.typeFilter!, isEqualTo: widget.typeValue);
-    if (widget.statusFilter != null) query = query.where('status', isEqualTo: _status);
     return Scaffold(appBar: AppBar(title: Text(widget.title)), body: Padding(
       padding: const EdgeInsets.all(16), child: Column(children: [
         TextField(controller: _search, decoration: const InputDecoration(prefixIcon: Icon(Icons.search), labelText: 'Search transaction, user, phone or reference', border: OutlineInputBorder()),
@@ -206,8 +208,4 @@ class _AdminOperationsPageState extends State<AdminOperationsPage> {
         })),
       ])));
   }
-}
-
-extension _AdminOperationsQuery on AdminOperationsPage {
-  String? get statusFilter => automatic ? null : 'status';
 }
