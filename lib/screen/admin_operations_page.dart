@@ -146,7 +146,7 @@ class _AdminOperationsPageState extends State<AdminOperationsPage> {
     final isReceive = widget.collection == 'west_union' && data['type'] == 'receive';
     return Card(margin: const EdgeInsets.only(bottom: 12), child: ExpansionTile(
       title: Text((data['transactionId'] ?? data['transaction_id'] ?? data['withdrawal_id'] ?? doc.id).toString(), style: const TextStyle(fontWeight: FontWeight.bold)),
-      subtitle: Text(status.toUpperCase() + ' • ' + (data['amount'] ?? data['send_amount'] ?? data['payout_amount'] ?? '—').toString() + ' ' + (data['currency'] ?? data['send_currency'] ?? 'XAF').toString()),
+      subtitle: Text(status.toUpperCase() + ' • ' + (data['amount'] ?? data['send_amount'] ?? data['payout_amount'] ?? data['amount_xaf'] ?? '—').toString() + ' ' + (data['currency'] ?? data['send_currency'] ?? data['wallet_currency'] ?? data['payout_currency'] ?? 'XAF').toString()),
       childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       children: [
         Container(width: double.infinity, padding: const EdgeInsets.all(12),
@@ -237,7 +237,7 @@ class _AdminOperationsPageState extends State<AdminOperationsPage> {
           final docs = snapshot.data!.docs.where((doc) {
             final d = doc.data();
             final state = (d['status'] ?? d['payment_status'] ?? '').toString().toLowerCase();
-            final statusOk = _status == 'all' || state == _status || (_status == 'pending' && ['initiating','processing','awaiting_manual_payout','pending_approval'].contains(state));
+            final statusOk = _status == 'all' || state == _status || (_status == 'pending' && ['initiating','creating','processing','awaiting_manual_payout','pending_approval'].contains(state));
             final operationOk = widget.collection != 'mtn_payments' || _operation == 'all' || d['service_type'] == _operation || d['type'] == _operation || (_operation == 'prepaid_card' && d['card'] != null);
             final text = (doc.id + ' ' + d.toString()).toLowerCase();
             return statusOk && operationOk && (_term.isEmpty || text.contains(_term));
