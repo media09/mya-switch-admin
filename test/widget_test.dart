@@ -16,6 +16,7 @@ void main() {
         'mtn_payments',
         'west_union',
         'withdrawals',
+        'bank_accounts',
       ]) {
         expect(AdminOperationPolicy.requiresAdminApproval(collection), isTrue);
       }
