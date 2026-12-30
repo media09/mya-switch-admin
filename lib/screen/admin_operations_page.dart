@@ -22,6 +22,7 @@ class AdminOperationsPage extends StatefulWidget {
 class _AdminOperationsPageState extends State<AdminOperationsPage> {
   final _search = TextEditingController();
   String _status = 'pending';
+  String _operation = 'all';
   String _term = '';
   final Set<String> _working = {};
 
@@ -31,7 +32,7 @@ class _AdminOperationsPageState extends State<AdminOperationsPage> {
   bool _sensitive(String key) {
     final k = key.toLowerCase();
     return k.contains('password') || k == 'pin' || k.contains('token') ||
-      k.contains('secret') || k.contains('private_key') || k.contains('pin_hash');
+      k.contains('secret') || k.contains('private_key') || k.contains('pin_hash') || k.contains('integrity_signature');
   }
 
   String _format(dynamic value) {
@@ -182,6 +183,22 @@ class _AdminOperationsPageState extends State<AdminOperationsPage> {
         TextField(controller: _search, decoration: const InputDecoration(prefixIcon: Icon(Icons.search), labelText: 'Search transaction, user, phone or reference', border: OutlineInputBorder()),
           onChanged: (v) => setState(() => _term = v.trim().toLowerCase())),
         const SizedBox(height: 12),
+        if (widget.collection == 'mtn_payments') ...[
+          const SizedBox(height: 12),
+          DropdownButtonFormField<String>(
+            value: _operation,
+            decoration: const InputDecoration(labelText: 'Service type', border: OutlineInputBorder()),
+            items: const [
+              DropdownMenuItem(value: 'all', child: Text('All wallet services')),
+              DropdownMenuItem(value: 'local_transfer', child: Text('Local transfers')),
+              DropdownMenuItem(value: 'airtime', child: Text('Airtime / credit purchase')),
+              DropdownMenuItem(value: 'bank_transfer', child: Text('Bank transfers')),
+              DropdownMenuItem(value: 'prepaid_card', child: Text('Prepaid cards')),
+            ],
+            onChanged: (v) => setState(() => _operation = v ?? 'all'),
+          ),
+        ],
+        const SizedBox(height: 12),
         Align(alignment: Alignment.centerLeft, child: SegmentedButton<String>(
           segments: const [
             ButtonSegment(value: 'pending', label: Text('Pending')),
@@ -196,9 +213,10 @@ class _AdminOperationsPageState extends State<AdminOperationsPage> {
           final docs = snapshot.data!.docs.where((doc) {
             final d = doc.data();
             final state = (d['status'] ?? d['payment_status'] ?? '').toString().toLowerCase();
-            final statusOk = _status == 'all' || state == _status || (_status == 'pending' && ['initiating','processing','awaiting_manual_payout'].contains(state));
+            final statusOk = _status == 'all' || state == _status || (_status == 'pending' && ['initiating','processing','awaiting_manual_payout','pending_approval'].contains(state));
+            final operationOk = widget.collection != 'mtn_payments' || _operation == 'all' || d['service_type'] == _operation || d['type'] == _operation;
             final text = (doc.id + ' ' + d.toString()).toLowerCase();
-            return statusOk && (_term.isEmpty || text.contains(_term));
+            return statusOk && operationOk && (_term.isEmpty || text.contains(_term));
           }).toList();
           docs.sort((a,b) {
             final at = a.data()['timestamp']; final bt = b.data()['timestamp'];
