@@ -94,7 +94,7 @@ class MyApp extends StatelessWidget {
 
             case '/fundTransfer':
             builder = (context) =>
-                const AdminNavigationScaffold(child: AdminOperationsPage(collection: 'transactions', title: 'Verto transfers'));
+                const AdminNavigationScaffold(child: AdminOperationsPage(collection: 'transactions', title: 'Verto transfers', typeFilter: 'transfer_type', typeValue: 'verto'));
             break;
 
           case '/kyc_submissions':
