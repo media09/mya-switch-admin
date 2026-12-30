@@ -15,6 +15,7 @@ class _KYCSubmissionsPageState extends State<KYCSubmissionsPage> {
   final _search = TextEditingController();
   String _status = 'pending';
   String _query = '';
+  int _limit = 50;
   bool _busy = false;
 
   @override
@@ -128,6 +129,7 @@ class _KYCSubmissionsPageState extends State<KYCSubmissionsPage> {
   Widget build(BuildContext context) {
     Query<Map<String, dynamic>> query = FirebaseFirestore.instance.collection('kyc_submissions');
     if (_status != 'all') query = query.where('kycstatus', isEqualTo: _status);
+    query = query.limit(_limit);
     return Scaffold(appBar: AppBar(title: const Text('KYC review')), body: Padding(
       padding: const EdgeInsets.all(16), child: Column(children: [
         TextField(controller: _search, decoration: const InputDecoration(prefixIcon: Icon(Icons.search), labelText: 'Search name, email, UID or submission ID', border: OutlineInputBorder()),
@@ -160,7 +162,10 @@ class _KYCSubmissionsPageState extends State<KYCSubmissionsPage> {
             return bm.compareTo(am);
           });
           if (docs.isEmpty) return const Center(child: Text('No KYC submissions in this filter.'));
-          return ListView.builder(itemCount: docs.length, itemBuilder: (_, i) => _card(docs[i]));
+          return ListView.builder(itemCount: docs.length + (docs.length == _limit ? 1 : 0), itemBuilder: (_, i) {
+            if (i == docs.length) return Padding(padding: const EdgeInsets.all(12), child: OutlinedButton.icon(onPressed: () => setState(() => _limit += 50), icon: const Icon(Icons.expand_more), label: const Text('Load 50 more submissions')));
+            return _card(docs[i]);
+          });
         })),
       ])));
   }
