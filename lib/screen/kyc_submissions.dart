@@ -129,9 +129,8 @@ class _KYCSubmissionsPageState extends State<KYCSubmissionsPage> {
 
   @override
   Widget build(BuildContext context) {
-    Query<Map<String, dynamic>> query = FirebaseFirestore.instance.collection('kyc_submissions');
-    if (_status != 'all') query = query.where('kycstatus', isEqualTo: _status);
-    query = query.limit(_limit);
+    Query<Map<String, dynamic>> query = FirebaseFirestore.instance.collection('kyc_submissions')
+        .orderBy('timestamp', descending: true).limit(_limit);
     return Scaffold(appBar: AppBar(title: const Text('KYC review')), body: Padding(
       padding: const EdgeInsets.all(16), child: Column(children: [
         TextField(controller: _search, decoration: const InputDecoration(prefixIcon: Icon(Icons.search), labelText: 'Search name, email, UID or submission ID', border: OutlineInputBorder()),
@@ -152,6 +151,8 @@ class _KYCSubmissionsPageState extends State<KYCSubmissionsPage> {
           final docs = snapshot.data!.docs.where((doc) {
             if (_query.isEmpty) return true;
             final d = doc.data();
+            final state = (d['kycstatus'] ?? 'pending').toString().toLowerCase();
+            if (_status != 'all' && state != _status) return false;
             final uid = (d['user_id'] ?? '').toString();
             final name = (d['fullName'] ?? '').toString();
             final email = (d['email'] ?? '').toString();
