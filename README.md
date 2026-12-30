@@ -55,10 +55,10 @@ This must not be replaced with `firebase deploy --only functions`, because the l
 flutter pub get
 flutter analyze
 flutter test
-flutter build apk --release
+flutter build web --release
 ```
 
-For web deployment, build and test the web target separately before configuring Hosting.
+The Firebase Hosting directory is `build/web`; deploy Hosting only after reviewing the web build and verifying the Admin Firebase configuration.
 
 ## Security notes
 
