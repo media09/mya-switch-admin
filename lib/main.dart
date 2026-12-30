@@ -121,12 +121,10 @@ class MyApp extends StatelessWidget {
                 const AdminNavigationScaffold(child: AdminOperationsPage(collection: 'fund_transactions', title: 'Automatic wallet top-ups', automatic: true));
             break;
           case '/western_send':
-            builder = (context) => const AdminNavigationScaffold(
-                child: WesternUnionSendTransactionsPage());
+            builder = (context) => const AdminNavigationScaffold(child: AdminOperationsPage(collection: 'west_union', title: 'Western Union — Send', typeFilter: 'type', typeValue: 'send'));
             break;
           case '/western_receive':
-            builder = (context) => const AdminNavigationScaffold(
-                child: WesternUnionReceiveTransactionsPage());
+            builder = (context) => const AdminNavigationScaffold(child: AdminOperationsPage(collection: 'west_union', title: 'Western Union — Receive', typeFilter: 'type', typeValue: 'receive'));
             break;
           case '/momo_om':
             builder =
