@@ -69,9 +69,16 @@ class AlertManagerController extends ChangeNotifier {
   };
 
   Future<void> _init() async {
+    final initialUser = FirebaseAuth.instance.currentUser;
+    if (initialUser == null || _disposed) return;
+    final initialToken = await initialUser.getIdTokenResult();
+    if (initialToken.claims?['admin'] != true) return;
     await _loadReadDocuments();
     await _loadUnreadDocuments();
-    if (_disposed) return;
+    final currentUser = FirebaseAuth.instance.currentUser;
+    if (_disposed || currentUser == null || currentUser.uid != initialUser.uid) return;
+    final currentToken = await currentUser.getIdTokenResult();
+    if (currentToken.claims?['admin'] != true) return;
     _setupListeners();
     _initialized = true;
     if (_unreadNotifications.isNotEmpty) _startAlertSound();
