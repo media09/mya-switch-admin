@@ -101,11 +101,13 @@ class _KYCSubmissionsPageState extends State<KYCSubmissionsPage> {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 const Text('SUBMITTING USER', style: TextStyle(color: Color(0xFFF6A623), fontWeight: FontWeight.bold)),
                 _field('User UID', uid),
-                _field('Full name', user['fullName'] ?? data['fullName']),
-                _field('Email', user['email'] ?? data['email']),
-                _field('Phone', user['phone'] ?? data['phone']),
-                _field('Wallet balance', user['account_balance']),
-                _field('Profile KYC status', user['kycstatus']),
+                ...user.entries.where((entry) => !_sensitive(entry.key))
+                    .map((entry) => _field('Profile • ' + entry.key, entry.value)),
+                if (user.isEmpty) ...[
+                  _field('Full name', data['fullName']),
+                  _field('Email', data['email']),
+                  _field('Phone', data['phone']),
+                ],
               ]));
           }),
         const SizedBox(height: 12),
