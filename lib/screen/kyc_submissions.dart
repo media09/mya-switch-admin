@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:open_url/open_url.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 import '../services/admin_service.dart';
 
 class KYCSubmissionsPage extends StatefulWidget {
@@ -64,12 +65,20 @@ class _KYCSubmissionsPageState extends State<KYCSubmissionsPage> {
   Widget _field(String key, dynamic value) {
     if (_sensitive(key)) return const SizedBox.shrink();
     final text = _value(value);
-    final link = value is String && (value.startsWith('https://') || value.startsWith('http://'));
+    final pathField = key.toLowerCase().contains('storagepath') || key.toLowerCase().contains('documenturl') || key.toLowerCase().contains('video');
+    final link = value is String && (value.startsWith('http') || pathField);
     return Padding(padding: const EdgeInsets.symmetric(vertical: 5), child: Row(
       crossAxisAlignment: CrossAxisAlignment.start, children: [
         SizedBox(width: 150, child: Text(key, style: const TextStyle(color: Color(0xFFF6A623), fontWeight: FontWeight.w600))),
         Expanded(child: SelectableText(text)),
-        if (link) IconButton(tooltip: 'Open document', icon: const Icon(Icons.open_in_new, color: Color(0xFFF6A623)), onPressed: () => openUrl(text)),
+        if (link) IconButton(tooltip: 'Open document', icon: const Icon(Icons.open_in_new, color: Color(0xFFF6A623)), onPressed: () async {
+          try {
+            final url = text.startsWith('http') ? text : await FirebaseStorage.instance.ref(text).getDownloadURL();
+            await openUrl(url);
+          } catch (e) {
+            if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Unable to open document: ' + e.toString())));
+          }
+        }),
       ]));
   }
 
