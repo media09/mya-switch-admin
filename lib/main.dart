@@ -4,7 +4,6 @@ import 'firebase_options.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:provider/provider.dart';
 import 'package:admin_switch/widgets/alert_manager.dart';
-import 'package:admin_switch/services/admin_service.dart';
 import 'package:admin_switch/widgets/adminNavigation.dart';
 import 'package:admin_switch/screen/admindashboardpage.dart';
 import 'package:admin_switch/screen/allUsers.dart';
@@ -176,19 +175,34 @@ class AuthGate extends StatelessWidget {
     return StreamBuilder<User?>(
       stream: FirebaseAuth.instance.authStateChanges(),
       builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.active) {
-          final user = snapshot.data;
-          if (user == null) {
-            Future.microtask(
-                () => Navigator.pushReplacementNamed(context, '/admin_login'));
-          } else {
-            Future.microtask(
-                () => Navigator.pushReplacementNamed(context, '/dashboard'));
-          }
+        if (snapshot.connectionState != ConnectionState.active) {
+          return const Scaffold(body: Center(child: CircularProgressIndicator()));
         }
-
-        return const Scaffold(
-          body: Center(child: CircularProgressIndicator()),
+        final user = snapshot.data;
+        if (user == null) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (context.mounted) Navigator.pushReplacementNamed(context, '/admin_login');
+          });
+          return const Scaffold(body: Center(child: CircularProgressIndicator()));
+        }
+        return FutureBuilder<IdTokenResult>(
+          future: user.getIdTokenResult(true),
+          builder: (context, token) {
+            if (!token.hasData && !token.hasError) {
+              return const Scaffold(body: Center(child: CircularProgressIndicator()));
+            }
+            if (token.hasError || token.data?.claims?['admin'] != true) {
+              FirebaseAuth.instance.signOut();
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (context.mounted) Navigator.pushReplacementNamed(context, '/admin_login');
+              });
+              return const Scaffold(body: Center(child: Text('Administrator access required.')));
+            }
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (context.mounted) Navigator.pushReplacementNamed(context, '/dashboard');
+            });
+            return const Scaffold(body: Center(child: CircularProgressIndicator()));
+          },
         );
       },
     );
