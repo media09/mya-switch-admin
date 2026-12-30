@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'firebase_options.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:provider/provider.dart';
 import 'package:admin_switch/widgets/alert_manager.dart';
+import 'package:admin_switch/services/admin_service.dart';
 import 'package:admin_switch/widgets/adminNavigation.dart';
 import 'package:admin_switch/screen/admindashboardpage.dart';
 import 'package:admin_switch/screen/allUsers.dart';
@@ -30,18 +32,7 @@ final FlutterLocalNotificationsPlugin flutterLocalNotificationsPlugin =
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  await Firebase.initializeApp(
-    options: const FirebaseOptions(
-      apiKey: "AIzaSyDSyuDQ92tCG9b_GkmUQxwcQRgNwpVDYPQ",
-      authDomain: "myapay-32b04.firebaseapp.com",
-      databaseURL: "https://myapay-32b04-default-rtdb.firebaseio.com",
-      projectId: "myapay-32b04",
-      storageBucket: "myapay-32b04.appspot.com",
-      messagingSenderId: "60646351201",
-      appId: "1:60646351201:web:2bd1529416321249bc6520",
-      measurementId: "G-YYGMZ3JQYS",
-    ),
-  );
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 
   // 🔔 CREATE NOTIFICATION CHANNEL (VERY IMPORTANT)
   const AndroidNotificationChannel channel = AndroidNotificationChannel(
@@ -79,7 +70,18 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Admin Panel',
-      theme: ThemeData.dark(),
+      theme: ThemeData.dark().copyWith(
+        colorScheme: const ColorScheme.dark(
+          primary: Color(0xFFF6A623),
+          secondary: Color(0xFFF6A623),
+          surface: Color(0xFF171717),
+          onPrimary: Color(0xFF171717),
+        ),
+        scaffoldBackgroundColor: const Color(0xFF0A0A0A),
+        appBarTheme: const AppBarTheme(backgroundColor: Color(0xFF171717), foregroundColor: Colors.white),
+        cardTheme: CardThemeData(color: Color(0xFF171717), elevation: 1),
+        filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(backgroundColor: Color(0xFFF6A623), foregroundColor: Color(0xFF171717))),
+      ),
       debugShowCheckedModeBanner: false,
       initialRoute: '/',
       onGenerateRoute: (RouteSettings settings) {
