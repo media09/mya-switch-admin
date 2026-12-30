@@ -148,6 +148,7 @@ class _KYCSubmissionsPageState extends State<KYCSubmissionsPage> {
         Expanded(child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(stream: query.snapshots(), builder: (context, snapshot) {
           if (snapshot.hasError) return Center(child: Text('Unable to load KYC: ' + snapshot.error.toString()));
           if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+          final hasMore = snapshot.data!.docs.length == _limit;
           final docs = snapshot.data!.docs.where((doc) {
             if (_query.isEmpty) return true;
             final d = doc.data();
@@ -164,7 +165,7 @@ class _KYCSubmissionsPageState extends State<KYCSubmissionsPage> {
             return bm.compareTo(am);
           });
           if (docs.isEmpty) return const Center(child: Text('No KYC submissions in this filter.'));
-          return ListView.builder(itemCount: docs.length + (docs.length == _limit ? 1 : 0), itemBuilder: (_, i) {
+          return ListView.builder(itemCount: docs.length + (hasMore ? 1 : 0), itemBuilder: (_, i) {
             if (i == docs.length) return Padding(padding: const EdgeInsets.all(12), child: OutlinedButton.icon(onPressed: () => setState(() => _limit += 50), icon: const Icon(Icons.expand_more), label: const Text('Load 50 more submissions')));
             return _card(docs[i]);
           });
