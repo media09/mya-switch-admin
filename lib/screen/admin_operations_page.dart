@@ -179,10 +179,13 @@ class _AdminOperationsPageState extends State<AdminOperationsPage> {
             OutlinedButton(onPressed: _working.contains(doc.id) ? null : () => _act(doc, 'processing'), child: const Text('Processing')),
             FilledButton(onPressed: _working.contains(doc.id) ? null : () => _act(doc, 'approved'), child: const Text('Mark successful')),
             TextButton(onPressed: _working.contains(doc.id) ? null : () => _act(doc, 'failed'), child: const Text('Fail & refund')),
-          ]) else if (widget.collection == 'withdrawals') Wrap(spacing: 8, children: [
+          ]) else if (widget.collection == 'withdrawals' && status == 'pending') Wrap(spacing: 8, children: [
             FilledButton(onPressed: _working.contains(doc.id) ? null : () => _act(doc, 'approved'), child: const Text('Approve')),
             OutlinedButton(onPressed: _working.contains(doc.id) ? null : () => _act(doc, 'processing'), child: const Text('Processing')),
             TextButton(onPressed: _working.contains(doc.id) ? null : () => _act(doc, 'rejected'), child: const Text('Reject & refund')),
+          ]) else if (widget.collection == 'withdrawals') Wrap(spacing: 8, children: [
+            if (status == 'approved') OutlinedButton(onPressed: _working.contains(doc.id) ? null : () => _act(doc, 'processing'), child: const Text('Processing')),
+            TextButton(onPressed: _working.contains(doc.id) ? null : () => _act(doc, 'failed'), child: const Text('Fail & refund')),
           ]) else Row(children: [
             Expanded(child: OutlinedButton(onPressed: _working.contains(doc.id) ? null : () => _act(doc, 'rejected'), child: const Text('Reject'))),
             const SizedBox(width: 12),
