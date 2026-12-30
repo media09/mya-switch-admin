@@ -35,7 +35,7 @@ class _AdminOperationsPageState extends State<AdminOperationsPage> {
 
   bool _sensitive(String key) {
     final k = key.toLowerCase();
-    return k.contains('password') || k == 'pin' || k.contains('token') ||
+    return k.contains('password') || k.contains('pin') || k.contains('cvv') || k.contains('cvc') || k.contains('token') ||
       k.contains('secret') || k.contains('private_key') || k.contains('pin_hash') || k.contains('integrity_signature');
   }
 
@@ -111,7 +111,7 @@ class _AdminOperationsPageState extends State<AdminOperationsPage> {
   Widget _field(String key, dynamic value) {
     if (_sensitive(key)) return const SizedBox.shrink();
     var displayValue = _format(value);
-    if (key.toLowerCase() == 'cardnumber' && value != null) {
+    if (key.toLowerCase().replaceAll('_', '') == 'cardnumber' && value != null) {
       final digits = value.toString().replaceAll(RegExp(r'\D'), '');
       displayValue = digits.length >= 4 ? '•••• •••• •••• ' + digits.substring(digits.length - 4) : '••••';
     }
