@@ -203,7 +203,7 @@ class _AdminOperationsPageState extends State<AdminOperationsPage> {
     query = query.limit(_limit);
     return Scaffold(appBar: widget.showAppBar ? AppBar(title: Text(widget.title)) : null, body: Padding(
       padding: const EdgeInsets.all(16), child: Column(children: [
-        TextField(controller: _search, decoration: const InputDecoration(prefixIcon: Icon(Icons.search), labelText: 'Search transaction, user, phone or reference', border: OutlineInputBorder()),
+        TextField(controller: _search, decoration: const InputDecoration(prefixIcon: Icon(Icons.search), labelText: 'Search transaction, UID, phone or reference', border: OutlineInputBorder()),
           onChanged: (v) => setState(() => _term = v.trim().toLowerCase())),
         const SizedBox(height: 12),
         if (widget.collection == 'mtn_payments') ...[
