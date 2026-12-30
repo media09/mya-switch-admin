@@ -1,264 +1,112 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
-import '../widgets/alert_manager.dart';
 
 class SuperAdminDashboard extends StatefulWidget {
   const SuperAdminDashboard({super.key});
-
   @override
   State<SuperAdminDashboard> createState() => _SuperAdminDashboardState();
 }
 
 class _SuperAdminDashboardState extends State<SuperAdminDashboard> {
-  final FirebaseFirestore firestore = FirebaseFirestore.instance;
-  int totalUsers = 0;
-  int totalKYCSubmitted = 0;
-  int totalKYCApproved = 0;
-  List<Map<String, dynamic>> allTransactions = [];
-  List<Map<String, dynamic>> filteredTransactions = [];
-
-  String selectedSource = '';
-  String searchTransactionId = '';
-  final TextEditingController searchController = TextEditingController();
+  late Future<Map<String, int>> _summary;
 
   @override
   void initState() {
     super.initState();
-    loadDashboardData();
+    _summary = _loadSummary();
   }
 
-  Future<void> loadDashboardData() async {
-    final usersSnapshot = await firestore.collection('users').get();
-    final kycSnapshot = await firestore.collection('kyc_submissions').get();
-
-    final kycApprovedCount = kycSnapshot.docs.where((doc) =>
-        (doc.data()['kycstatus'] ?? '').toString().toLowerCase() == 'approved').length;
-
-    final mtn = await firestore.collection('mtn_payments').get();
-    final momo = await firestore.collection('momo').get();
-    final om = await firestore.collection('om').get();
-    final camtel = await firestore.collection('camtel').get();
-    final fund = await firestore.collection('fund_transactions').get();
-
-    List<Map<String, dynamic>> transactions = [];
-    for (final doc in [...mtn.docs, ...momo.docs, ...camtel.docs, ...fund.docs, ...om.docs]) {
-      final data = doc.data();
-      data['source'] = doc.reference.parent.id;
-      transactions.add(data);
-    }
-
-    transactions.sort((a, b) {
-      final aTimestamp = a['timestamp'] as Timestamp?;
-      final bTimestamp = b['timestamp'] as Timestamp?;
-      return (bTimestamp?.toDate().millisecondsSinceEpoch ?? 0)
-          .compareTo(aTimestamp?.toDate().millisecondsSinceEpoch ?? 0);
-    });
-
-    setState(() {
-      totalUsers = usersSnapshot.size;
-      totalKYCSubmitted = kycSnapshot.size;
-      totalKYCApproved = kycApprovedCount;
-      allTransactions = transactions;
-      filteredTransactions = transactions;
-    });
+  Future<int> _count(Query<Map<String, dynamic>> query) async {
+    final result = await query.count().get();
+    return result.count ?? 0;
   }
 
-  void filterTransactions() {
-    setState(() {
-      filteredTransactions = allTransactions.where((txn) {
-        final matchesSource = selectedSource.isEmpty || txn['source'] == selectedSource;
-        final matchesId = searchTransactionId.isEmpty ||
-            (txn['transactionId'] ?? '').toString().toLowerCase().contains(searchTransactionId);
-        return matchesSource && matchesId;
-      }).toList();
-    });
+  Future<Map<String, int>> _loadSummary() async {
+    final db = FirebaseFirestore.instance;
+    final results = await Future.wait<int>([
+      _count(db.collection('users')),
+      _count(db.collection('kyc_submissions').where('kycstatus', isEqualTo: 'pending')),
+      _count(db.collection('mtn_payments').where('status', isEqualTo: 'pending')),
+      _count(db.collection('west_union').where('status', isEqualTo: 'pending')),
+      _count(db.collection('transactions').where('transfer_type', isEqualTo: 'verto').where('status', isEqualTo: 'pending')),
+      _count(db.collection('withdrawals').where('status', isEqualTo: 'pending')),
+      _count(db.collection('fund_transactions').where('status', isEqualTo: 'SUCCESSFUL')),
+      _count(db.collection('paypal_wallet_topups').where('status', isEqualTo: 'SUCCESSFUL')),
+    ]);
+    return {
+      'users': results[0],
+      'kyc': results[1],
+      'walletServices': results[2],
+      'westernUnion': results[3],
+      'verto': results[4],
+      'withdrawals': results[5],
+      'mtnTopups': results[6],
+      'paypalTopups': results[7],
+    };
   }
 
-  Widget buildInfoCard(String label, int value, IconData icon, Color color) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      margin: const EdgeInsets.symmetric(vertical: 8),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(colors: [color.withOpacity(0.7), color]),
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: color.withOpacity(0.4),
-            blurRadius: 10,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: Row(
+  Widget _metric(BuildContext context, String title, int value, IconData icon, String route, {bool attention = false}) {
+    final color = attention ? Colors.orange : Theme.of(context).colorScheme.primary;
+    return Card(child: InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: () => Navigator.pushReplacementNamed(context, route),
+      child: Padding(padding: const EdgeInsets.all(18), child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 32, color: Colors.white),
-          const SizedBox(width: 16),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                label,
-                style: const TextStyle(color: Colors.white70, fontSize: 14),
-              ),
-              Text(
-                value.toString(),
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 24,
-                ),
-              ),
-            ],
-          ),
+          Row(children: [Icon(icon, color: color), const Spacer(), const Icon(Icons.arrow_outward, size: 16)]),
+          const SizedBox(height: 18),
+          Text(value.toString(), style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold, color: color)),
+          const SizedBox(height: 4),
+          Text(title, style: Theme.of(context).textTheme.titleSmall),
         ],
-      ),
-    );
-  }
-
-  String formatTimestamp(Timestamp? ts) {
-    if (ts == null) return '-';
-    final date = ts.toDate();
-    return '${date.day.toString().padLeft(2, '0')}/'
-        '${date.month.toString().padLeft(2, '0')}/'
-        '${date.year} ${date.hour.toString().padLeft(2, '0')}:'
-        '${date.minute.toString().padLeft(2, '0')}';
+      )),
+    ));
   }
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFF0A0A0A),
-      appBar: AppBar(
-        backgroundColor: Colors.orange,
-        title: const Text('Super Admin Dashboard', style: TextStyle(color: Colors.black)),
-        iconTheme: const IconThemeData(color: Colors.black),
-        actions: const [
-          Padding(
-            padding: EdgeInsets.only(right: 16),
-            child: AlertBell(),
-          ),
-        ],
-      ),
-      body: LayoutBuilder(
-  builder: (context, constraints) {
-    final isWide = constraints.maxWidth > 800;
-
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Wrap(
-                  spacing: 16,
-                  runSpacing: 16,
-                  children: [
-                    SizedBox(
-                      width: isWide ? constraints.maxWidth / 3 - 24 : double.infinity,
-                      child: buildInfoCard('Total Users', totalUsers, Icons.person, Colors.blue),
-                    ),
-                    SizedBox(
-                      width: isWide ? constraints.maxWidth / 3 - 24 : double.infinity,
-                      child: buildInfoCard('KYC Submitted', totalKYCSubmitted, Icons.upload_file, Colors.orange),
-                    ),
-                    SizedBox(
-                      width: isWide ? constraints.maxWidth / 3 - 24 : double.infinity,
-                      child: buildInfoCard('KYC Approved', totalKYCApproved, Icons.verified_user, Colors.green),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 24),
-                const Text(
-                  'All Transactions',
-                  style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    DropdownButton<String>(
-                      value: selectedSource.isEmpty ? null : selectedSource,
-                      hint: const Text('All Collections', style: TextStyle(color: Colors.white)),
-                      dropdownColor: Colors.black,
-                      style: const TextStyle(color: Colors.white),
-                      items: ['momo', 'camtel', 'fund_transactions', 'om']
-                          .map((source) => DropdownMenuItem(
-                                value: source,
-                                child: Text(source),
-                              ))
-                          .toList(),
-                      onChanged: (value) {
-                        selectedSource = value ?? '';
-                        filterTransactions();
-                      },
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: TextField(
-                        controller: searchController,
-                        onChanged: (value) {
-                          searchTransactionId = value.trim().toLowerCase();
-                          filterTransactions();
-                        },
-                        style: const TextStyle(color: Colors.white),
-                        decoration: InputDecoration(
-                          hintText: 'Search by Transaction ID',
-                          hintStyle: const TextStyle(color: Colors.white54),
-                          filled: true,
-                          fillColor: Colors.grey[800],
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(8),
-                            borderSide: BorderSide.none,
-                          ),
-                          suffixIcon: const Icon(Icons.search, color: Colors.orange),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Container( 
-  height: MediaQuery.of(context).size.height * 0.5, // or adjust as needed
-  child: filteredTransactions.isEmpty
-      ? Center(
-          child: Text(
-            'No Transaction Found',
-            style: TextStyle(color: Colors.white70, fontSize: 16),
-          ),
-        )
-      : ListView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: filteredTransactions.length,
-          itemBuilder: (context, index) {
-            final txn = filteredTransactions[index];
-            return Card(
-              color: Colors.grey[900],
-              margin: const EdgeInsets.only(bottom: 12),
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Source: ${txn['source']}', style: const TextStyle(color: Colors.white70)),
-                    Text('Phone: ${txn['phone'] ?? '-'}', style: const TextStyle(color: Colors.white)),
-                    Text('Amount: ${txn['amount'] ?? '-'} XAF', style: const TextStyle(color: Colors.white)),
-                    Text('Transaction ID: ${txn['transactionId'] ?? '-'}', style: const TextStyle(color: Colors.white)),
-                    Text('Status: ${(txn['status'] ?? '-').toString().toUpperCase()}', style: const TextStyle(color: Colors.white)),
-                    Text('Timestamp: ${formatTimestamp(txn['timestamp'])}', style: const TextStyle(color: Colors.white70)),
-                  ],
-                ),
-              ),
-            );
-          },
-        ),
-)
-
-              ],
-            ),
-          );
-        },
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('MYA SWITCH Admin')),
+    body: FutureBuilder<Map<String, int>>(
+      future: _summary,
+      builder: (context, snapshot) {
+        if (snapshot.hasError) return Center(child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.error_outline, color: Colors.red, size: 40),
+            const SizedBox(height: 12),
+            Text('Dashboard data could not be loaded: ' + snapshot.error.toString(), textAlign: TextAlign.center),
+            const SizedBox(height: 12),
+            FilledButton.icon(onPressed: () => setState(() => _summary = _loadSummary()), icon: const Icon(Icons.refresh), label: const Text('Retry')),
+          ]),
+        ));
+        if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+        final d = snapshot.data!;
+        return RefreshIndicator(onRefresh: () async => setState(() => _summary = _loadSummary()),
+          child: ListView(padding: const EdgeInsets.all(20), children: [
+            Text('Review required', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
+            const SizedBox(height: 12),
+            GridView.count(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), crossAxisCount: MediaQuery.of(context).size.width > 900 ? 3 : 2, childAspectRatio: 1.5, crossAxisSpacing: 12, mainAxisSpacing: 12, children: [
+              _metric(context, 'Pending KYC', d['kyc']!, Icons.verified_user, '/kyc_submissions', attention: d['kyc']! > 0),
+              _metric(context, 'Wallet services', d['walletServices']!, Icons.swap_horiz, '/transactions', attention: d['walletServices']! > 0),
+              _metric(context, 'Western Union', d['westernUnion']!, Icons.public, '/western_send', attention: d['westernUnion']! > 0),
+              _metric(context, 'Verto transfers', d['verto']!, Icons.language, '/fundTransfer', attention: d['verto']! > 0),
+              _metric(context, 'Withdrawals', d['withdrawals']!, Icons.account_balance_wallet, '/withdrawals', attention: d['withdrawals']! > 0),
+              _metric(context, 'Registered users', d['users']!, Icons.people, '/users'),
+            ]),
+            const SizedBox(height: 24),
+            Text('Automatic payments • monitoring only', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
+            const SizedBox(height: 12),
+            GridView.count(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), crossAxisCount: MediaQuery.of(context).size.width > 900 ? 2 : 2, childAspectRatio: 1.8, crossAxisSpacing: 12, mainAxisSpacing: 12, children: [
+              _metric(context, 'Successful MTN top-ups', d['mtnTopups']!, Icons.phone_android, '/funding'),
+              _metric(context, 'Successful PayPal top-ups', d['paypalTopups']!, Icons.paypal, '/funding'),
+            ]),
+            const SizedBox(height: 12),
+            const Text('Automatic top-ups are confirmed and credited by the payment backend. They never enter the administrator approval queue.'),
+            const SizedBox(height: 20),
+            OutlinedButton.icon(onPressed: () => setState(() => _summary = _loadSummary()), icon: const Icon(Icons.refresh), label: const Text('Refresh statistics')),
+          ]),
+        );
+      },
+    ),
+  );
 }
