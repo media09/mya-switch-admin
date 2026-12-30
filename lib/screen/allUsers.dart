@@ -12,6 +12,7 @@ class _AllUsersKYCStatusPageState extends State<AllUsersKYCStatusPage> {
   final _search = TextEditingController();
   String _query = '';
   String _status = 'all';
+  int _limit = 50;
 
   @override
   void dispose() { _search.dispose(); super.dispose(); }
@@ -52,7 +53,7 @@ class _AllUsersKYCStatusPageState extends State<AllUsersKYCStatusPage> {
         ], selected: {_status}, onSelectionChanged: (v) => setState(() => _status = v.first))),
       const SizedBox(height: 12),
       Expanded(child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-        stream: FirebaseFirestore.instance.collection('users').snapshots(),
+        stream: FirebaseFirestore.instance.collection('users').limit(_limit).snapshots(),
         builder: (context, snapshot) {
           if (snapshot.hasError) return Center(child: Text('Unable to load users: ' + snapshot.error.toString()));
           if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
@@ -66,7 +67,8 @@ class _AllUsersKYCStatusPageState extends State<AllUsersKYCStatusPage> {
           }).toList();
           docs.sort((a,b) => (a.data()['fullName'] ?? '').toString().compareTo((b.data()['fullName'] ?? '').toString()));
           if (docs.isEmpty) return const Center(child: Text('No users match this filter.'));
-          return ListView.builder(itemCount: docs.length, itemBuilder: (context, index) {
+          return ListView.builder(itemCount: docs.length + (docs.length == _limit ? 1 : 0), itemBuilder: (context, index) {
+            if (index == docs.length) return Padding(padding: const EdgeInsets.all(12), child: OutlinedButton.icon(onPressed: () => setState(() => _limit += 50), icon: const Icon(Icons.expand_more), label: const Text('Load 50 more users')));
             final doc = docs[index]; final data = doc.data();
             final name = (data['fullName'] ?? 'User').toString();
             final status = (data['kycstatus'] ?? 'not submitted').toString().toLowerCase();
