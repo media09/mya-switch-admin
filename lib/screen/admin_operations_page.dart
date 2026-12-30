@@ -159,11 +159,12 @@ class _AdminOperationsPageState extends State<AdminOperationsPage> {
               builder: (context, userSnap) {
                 final user = userSnap.data?.data() ?? {};
                 return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  _field('Full name', user['fullName'] ?? data['fullName'] ?? data['user_name']),
-                  _field('Email', user['email'] ?? data['userEmail']),
-                  _field('Phone', user['phone']),
-                  _field('Wallet balance', user['account_balance']),
-                  _field('KYC status', user['kycstatus']),
+                  ...user.entries.where((entry) => !_sensitive(entry.key))
+                      .map((entry) => _field('Profile • ' + entry.key, entry.value)),
+                  if (user.isEmpty) ...[
+                    _field('Full name', data['fullName'] ?? data['user_name']),
+                    _field('Email', data['userEmail']),
+                  ],
                 ]);
               }),
           ])),
