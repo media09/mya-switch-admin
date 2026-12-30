@@ -58,7 +58,17 @@ flutter test
 flutter build web --release
 ```
 
-The Firebase Hosting directory is `build/web`; deploy Hosting only after reviewing the web build and verifying the Admin Firebase configuration.
+The Firebase Hosting target is deliberately isolated as `admin` so it cannot overwrite the production user's default Hosting site. First inspect existing sites, then create and bind a dedicated Admin site if it does not already exist:
+
+```bash
+firebase hosting:sites:list --project myapay-32b04
+firebase hosting:sites:create mya-switch-admin --project myapay-32b04
+firebase target:apply hosting admin mya-switch-admin --project myapay-32b04
+flutter build web --release
+firebase deploy --only hosting:admin --project myapay-32b04
+```
+
+If the `mya-switch-admin` site already exists, skip the create command. Never deploy with `--only hosting` without the `admin` target.
 
 ## Security notes
 
