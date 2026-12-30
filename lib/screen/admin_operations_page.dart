@@ -39,11 +39,16 @@ class _AdminOperationsPageState extends State<AdminOperationsPage> {
       k.contains('secret') || k.contains('private_key') || k.contains('pin_hash') || k.contains('integrity_signature');
   }
 
-  String _format(dynamic value) {
+  String _format(dynamic value, [String? field]) {
+    if (field != null && _sensitive(field)) return '••••••';
     if (value == null) return '—';
+    if (field != null && field.toLowerCase().replaceAll('_', '') == 'cardnumber') {
+      final digits = value.toString().replaceAll(RegExp(r'\D'), '');
+      return digits.length >= 4 ? '•••• •••• •••• ' + digits.substring(digits.length - 4) : '••••';
+    }
     if (value is Timestamp) return value.toDate().toLocal().toString();
-    if (value is Map) return value.entries.map((e) => e.key + ': ' + _format(e.value)).join('\n');
-    if (value is List) return value.map(_format).join(', ');
+    if (value is Map) return value.entries.map((e) => e.key + ': ' + _format(e.value, e.key)).join('\n');
+    if (value is List) return value.map((item) => _format(item)).join(', ');
     return value.toString();
   }
 
@@ -110,11 +115,7 @@ class _AdminOperationsPageState extends State<AdminOperationsPage> {
 
   Widget _field(String key, dynamic value) {
     if (_sensitive(key)) return const SizedBox.shrink();
-    var displayValue = _format(value);
-    if (key.toLowerCase().replaceAll('_', '') == 'cardnumber' && value != null) {
-      final digits = value.toString().replaceAll(RegExp(r'\D'), '');
-      displayValue = digits.length >= 4 ? '•••• •••• •••• ' + digits.substring(digits.length - 4) : '••••';
-    }
+    final displayValue = _format(value, key);
     final pathField = key.toLowerCase().contains('storagepath') || key.toLowerCase().contains('documenturl') || key.toLowerCase().contains('proof');
     final canOpen = value is String && (value.startsWith('http') || pathField);
     return Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Row(
