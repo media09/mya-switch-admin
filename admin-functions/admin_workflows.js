@@ -14,6 +14,7 @@ module.exports = (admin) => {
 
   const adminReviewKyc = onCall(async (request) => {
     const adminUid = requireAdmin(request);
+    const adminEmail = String(request.auth.token.email || '');
     const submissionId = String(request.data?.submissionId || "").trim();
     const decision = String(request.data?.decision || "").toLowerCase();
     const reason = String(request.data?.reason || "").trim().slice(0, 500);
@@ -55,6 +56,7 @@ module.exports = (admin) => {
       tx.create(db.collection("admin_audit_logs").doc(), {
         action: "kyc_" + decision,
         admin_uid: adminUid,
+        admin_email: adminEmail,
         user_id: uid,
         collection: "kyc_submissions",
         document_id: submissionId,
@@ -67,6 +69,7 @@ module.exports = (admin) => {
 
   const adminReviewBankAccount = onCall(async (request) => {
     const adminUid = requireAdmin(request);
+    const adminEmail = String(request.auth.token.email || '');
     const userId = String(request.data?.userId || "").trim();
     const accountId = String(request.data?.accountId || "").trim();
     const decision = String(request.data?.decision || "").toLowerCase();
@@ -97,6 +100,7 @@ module.exports = (admin) => {
       tx.create(db.collection("admin_audit_logs").doc(), {
         action: "bank_account_" + decision,
         admin_uid: adminUid,
+        admin_email: adminEmail,
         user_id: userId,
         collection: "users/" + userId + "/bank_accounts",
         document_id: accountId,
