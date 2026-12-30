@@ -57,6 +57,7 @@ class _AllUsersKYCStatusPageState extends State<AllUsersKYCStatusPage> {
         builder: (context, snapshot) {
           if (snapshot.hasError) return Center(child: Text('Unable to load users: ' + snapshot.error.toString()));
           if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+          final hasMore = snapshot.data!.docs.length == _limit;
           final docs = snapshot.data!.docs.where((doc) {
             final d = doc.data();
             final status = (d['kycstatus'] ?? 'not submitted').toString().toLowerCase();
@@ -67,7 +68,7 @@ class _AllUsersKYCStatusPageState extends State<AllUsersKYCStatusPage> {
           }).toList();
           docs.sort((a,b) => (a.data()['fullName'] ?? '').toString().compareTo((b.data()['fullName'] ?? '').toString()));
           if (docs.isEmpty) return const Center(child: Text('No users match this filter.'));
-          return ListView.builder(itemCount: docs.length + (docs.length == _limit ? 1 : 0), itemBuilder: (context, index) {
+          return ListView.builder(itemCount: docs.length + (hasMore ? 1 : 0), itemBuilder: (context, index) {
             if (index == docs.length) return Padding(padding: const EdgeInsets.all(12), child: OutlinedButton.icon(onPressed: () => setState(() => _limit += 50), icon: const Icon(Icons.expand_more), label: const Text('Load 50 more users')));
             final doc = docs[index]; final data = doc.data();
             final name = (data['fullName'] ?? 'User').toString();
