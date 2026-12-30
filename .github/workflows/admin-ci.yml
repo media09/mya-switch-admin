@@ -1,0 +1,45 @@
+name: MYA SWITCH Admin CI
+
+concurrency:
+  group: mya-switch-admin-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+on:
+  push:
+    branches:
+      - main
+      - rebuild/admin-control-center
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  flutter:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.35.7'
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos --no-fatal-warnings lib/main.dart lib/screen/login_admin.dart lib/screen/kyc_submissions.dart lib/screen/allUsers.dart lib/screen/admin_operations_page.dart lib/screen/admin_bank_accounts_page.dart lib/screen/admin_automatic_topups_page.dart lib/screen/admin_audit_logs_page.dart lib/services/admin_service.dart lib/models/admin_operation_policy.dart lib/widgets/adminNavigation.dart lib/widgets/alert_manager.dart
+      - run: flutter test
+      - run: flutter build web --release
+
+  admin-functions:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: admin-functions
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - run: npm run lint

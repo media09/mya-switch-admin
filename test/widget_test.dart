@@ -1,30 +1,35 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-import 'package:admin_switch/main.dart';
+import 'package:admin_switch/models/admin_operation_policy.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  group('Admin operation policy', () {
+    test('wallet top-ups are automatic and never require Admin approval', () {
+      expect(AdminOperationPolicy.isAutomaticTopUp('fund_transactions'), isTrue);
+      expect(AdminOperationPolicy.isAutomaticTopUp('paypal_wallet_topups'), isTrue);
+      expect(AdminOperationPolicy.requiresAdminApproval('fund_transactions'), isFalse);
+      expect(AdminOperationPolicy.requiresAdminApproval('paypal_wallet_topups'), isFalse);
+    });
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    test('manual review queues require administrator approval', () {
+      for (final collection in [
+        'kyc_submissions',
+        'mtn_payments',
+        'west_union',
+        'withdrawals',
+        'bank_accounts',
+      ]) {
+        expect(AdminOperationPolicy.requiresAdminApproval(collection), isTrue);
+      }
+    });
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+    test('only Verto transactions enter the international transfer review queue', () {
+      expect(AdminOperationPolicy.requiresAdminApproval('transactions', operationType: 'verto'), isTrue);
+      expect(AdminOperationPolicy.requiresAdminApproval('transactions', operationType: 'other'), isFalse);
+    });
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    test('legacy or unrelated collections are not approved by this workflow', () {
+      expect(AdminOperationPolicy.requiresAdminApproval('momo'), isFalse);
+      expect(AdminOperationPolicy.requiresAdminApproval('buy_unit'), isFalse);
+    });
   });
 }

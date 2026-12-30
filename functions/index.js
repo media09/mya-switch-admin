@@ -5,168 +5,57 @@ admin.initializeApp();
 const db = admin.firestore();
 
 const transactionCollections = [
-  "mtn_payments",
-  "momo",
-  "om",
-  "camtel",
-  "fund_transactions",
-  "west_union",
-  "withdrawals",
-  "buy_unit",
+  "mtn_payments", "momo", "om", "camtel", "fund_transactions",
+  "west_union", "withdrawals", "buy_unit",
 ];
 
-// 🔹 Helper: Send notification safely
 async function sendNotification(collectionName, docId, data) {
   const notificationKey = `${collectionName}_${docId}`;
-
-  // 🔒 Duplicate protection
   const existing = await db.collection("sent_notifications").doc(notificationKey).get();
-  if (existing.exists) {
-    console.log("Notification already sent:", notificationKey);
-    return null;
-  }
+  if (existing.exists) return null;
 
-  // 🔹 Fetch admin tokens
   const devicesSnapshot = await db.collection("admin_devices").get();
+  const tokens = devicesSnapshot.docs
+    .map((doc) => doc.data().token)
+    .filter((token) => typeof token === "string" && token.length > 0);
+  if (tokens.length === 0) return null;
 
-  const tokens = [];
-  devicesSnapshot.forEach(doc => {
-    const deviceData = doc.data();
-    if (deviceData.token) {
-      tokens.push(deviceData.token);
-    }
-  });
-
-  if (tokens.length === 0) {
-    console.log("No admin tokens found.");
-    return null;
-  }
-
-  // 🔹 Build message
   const payload = {
     notification: {
-      title: `💰 New ${collectionName.replace("_", " ")}`,
-      body:
-        `User: ${data.user_id}\n` +
-        `Amount: ${data.amount}\n` +
-        `Total: ${data.total}\n` +
-        `Txn ID: ${data.transactionId}`,
+      title: `New ${collectionName.replace("_", " ")}`,
+      body: `User: ${data.user_id || "-"} | Amount: ${data.amount || "-"} | ID: ${data.transactionId || docId}`,
     },
-    android: {
-      notification: {
-        channelId: "admin_alert_channel",
-        sound: "alert",
-        priority: "high",
-      },
-    },
-    tokens: tokens,
+    android: {notification: {channelId: "admin_alert_channel", sound: "alert", priority: "high"}},
+    tokens,
   };
-
   try {
     const response = await admin.messaging().sendEachForMulticast(payload);
-
-    console.log("Notification sent:", response.successCount);
-
-    // 🔹 Store sent record
     await db.collection("sent_notifications").doc(notificationKey).set({
       collection: collectionName,
-      docId: docId,
+      docId,
       sentAt: admin.firestore.FieldValue.serverTimestamp(),
+      successCount: response.successCount,
     });
-
     return response;
   } catch (error) {
-    console.error("Error sending notification:", error);
+    console.error("Notification error:", collectionName, docId, error);
     return null;
   }
 }
 
-// 🔹 Generate listeners for transaction collections
 transactionCollections.forEach((collectionName) => {
   exports[`notify_${collectionName}`] = onDocumentCreated(
     `${collectionName}/{docId}`,
     async (event) => {
-      const snap = event.data;
-
-      if (!snap) return null;
-
-      const data = snap.data();
-      const docId = event.params.docId;
-
-      return sendNotification(collectionName, docId, data);
+      if (!event.data) return null;
+      return sendNotification(collectionName, event.params.docId, event.data.data());
     }
   );
 });
 
+exports.notify_kyc = onDocumentCreated("kyc_submissions/{docId}", async (event) => {
+  if (!event.data) return null;
+  return sendNotification("kyc_submissions", event.params.docId, event.data.data());
+});
 
-// 🔹 KYC listener (special format)
-// 🔹 KYC listener (special format)
-exports.notify_kyc = onDocumentCreated(
-  "kyc_submissions/{docId}",
-  async (event) => {
-    const snap = event.data;
-
-    if (!snap) return null;
-
-    const data = snap.data();
-    const docId = event.params.docId;
-    const collectionName = "kyc_submissions";
-    const notificationKey = `${collectionName}_${docId}`;
-
-    const existing = await db
-      .collection("sent_notifications")
-      .doc(notificationKey)
-      .get();
-
-    if (existing.exists) return null;
-
-    const devicesSnapshot = await db.collection("admin_devices").get();
-
-    const tokens = [];
-    devicesSnapshot.forEach((doc) => {
-      const deviceData = doc.data();
-      if (deviceData.token) {
-        tokens.push(deviceData.token);
-      }
-    });
-
-    if (tokens.length === 0) return null;
-
-    const payload = {
-      notification: {
-        title: "🆔 New KYC Submission",
-        body:
-          `Name: ${data.fullName}\n` +
-          `Document: ${data.documentType}\n` +
-          `Status: ${data.kycstatus}`,
-      },
-      android: {
-        notification: {
-          channelId: "admin_alert_channel",
-          sound: "alert",
-          priority: "high",
-        },
-      },
-      tokens: tokens,
-    };
-
-    try {
-      const response =
-        await admin.messaging().sendEachForMulticast(payload);
-
-      await db
-        .collection("sent_notifications")
-        .doc(notificationKey)
-        .set({
-          collection: collectionName,
-          docId: docId,
-          sentAt: admin.firestore.FieldValue.serverTimestamp(),
-        });
-
-      return response;
-    } catch (error) {
-      console.error("KYC notification error:", error);
-      return null;
-    }
-  }
-);
+Object.assign(exports, require("./admin_workflows")(admin));

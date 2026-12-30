@@ -1,485 +1,176 @@
-import 'package:open_url/open_url.dart';import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:open_url/open_url.dart';
+import 'package:firebase_storage/firebase_storage.dart';
+import '../services/admin_service.dart';
 
 class KYCSubmissionsPage extends StatefulWidget {
   const KYCSubmissionsPage({super.key});
-
   @override
   State<KYCSubmissionsPage> createState() => _KYCSubmissionsPageState();
 }
 
 class _KYCSubmissionsPageState extends State<KYCSubmissionsPage> {
-  final FirebaseFirestore firestore = FirebaseFirestore.instance;
-  String searchStatus = '';
-  int itemsPerPage = 10;
-  int currentPage = 0;
+  final _search = TextEditingController();
+  String _status = 'pending';
+  String _query = '';
+  int _limit = 50;
+  bool _busy = false;
 
-  final TextEditingController timestampSearchController = TextEditingController();
-  String timestampSearch = '';
+  @override
+  void dispose() { _search.dispose(); super.dispose(); }
 
-  String formatTimestamp(Timestamp? ts) {
-    if (ts == null) return '-';
-    final date = ts.toDate();
-    return '${date.day.toString().padLeft(2, '0')}/'
-        '${date.month.toString().padLeft(2, '0')}/'
-        '${date.year} ${date.hour.toString().padLeft(2, '0')}:' 
-        '${date.minute.toString().padLeft(2, '0')}';
+  String _value(dynamic value) {
+    if (value == null) return '—';
+    if (value is Timestamp) return value.toDate().toLocal().toString();
+    if (value is Map || value is List) return value.toString();
+    return value.toString();
   }
 
+  bool _sensitive(String key) {
+    final k = key.toLowerCase();
+    return k.contains('password') || k.contains('pin') || k.contains('cvv') || k.contains('cvc') || k.contains('token') ||
+        k.contains('secret') || k.contains('private_key') || k.contains('pin_hash');
+  }
 
+  Future<String?> _reason(String decision) async {
+    final controller = TextEditingController();
+    final result = await showDialog<String>(context: context, builder: (ctx) => AlertDialog(
+      title: Text(decision == 'approved' ? 'Approve KYC' : 'Reject KYC'),
+      content: TextField(controller: controller, maxLines: 3, decoration: InputDecoration(
+        labelText: decision == 'rejected' ? 'Rejection reason (required)' : 'Admin note (optional)',
+        border: const OutlineInputBorder())),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, controller.text.trim()), child: const Text('Confirm')),
+      ],
+    ));
+    controller.dispose();
+    if (result == null || (decision == 'rejected' && result.isEmpty)) return null;
+    return result;
+  }
 
-  Widget infoRow(String label, String? value) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('$label: ', style: const TextStyle(color: Colors.orange, fontWeight: FontWeight.bold)),
-          Expanded(child: Text(value ?? '-', style: const TextStyle(color: Colors.white))),
+  Future<void> _review(String id, String decision) async {
+    final reason = await _reason(decision);
+    if (reason == null || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await AdminService.instance.reviewKyc(submissionId: id, decision: decision, reason: reason);
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('KYC ' + decision + ' successfully.')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Review failed: ' + e.toString()), backgroundColor: Colors.red));
+    } finally { if (mounted) setState(() => _busy = false); }
+  }
+
+  Widget _field(String key, dynamic value) {
+    if (_sensitive(key)) return const SizedBox.shrink();
+    final text = _value(value);
+    final pathField = key.toLowerCase().contains('storagepath') || key.toLowerCase().contains('documenturl') || key.toLowerCase().contains('video');
+    final link = value is String && (value.startsWith('http') || pathField);
+    return Padding(padding: const EdgeInsets.symmetric(vertical: 5), child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start, children: [
+        SizedBox(width: 150, child: Text(key, style: const TextStyle(color: Color(0xFFF6A623), fontWeight: FontWeight.w600))),
+        Expanded(child: SelectableText(text)),
+        if (link) IconButton(tooltip: 'Open document', icon: const Icon(Icons.open_in_new, color: Color(0xFFF6A623)), onPressed: () async {
+          try {
+            final url = text.startsWith('http') ? text : await FirebaseStorage.instance.ref(text).getDownloadURL();
+            await openUrl(url);
+          } catch (e) {
+            if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Unable to open document: ' + e.toString())));
+          }
+        }),
+      ]));
+  }
+
+  Widget _card(QueryDocumentSnapshot<Map<String, dynamic>> doc) {
+    final data = doc.data();
+    final uid = (data['user_id'] ?? data['userId'] ?? '').toString();
+    final status = (data['kycstatus'] ?? 'pending').toString().toLowerCase();
+    return Card(margin: const EdgeInsets.only(bottom: 12), child: ExpansionTile(
+      title: Text((data['fullName'] ?? data['full_name'] ?? 'KYC submission').toString(), style: const TextStyle(fontWeight: FontWeight.bold)),
+      subtitle: Text('Status: ' + status.toUpperCase() + ' • UID: ' + (uid.isEmpty ? 'Missing' : uid)),
+      childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      children: [
+        if (uid.isNotEmpty) FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+          future: FirebaseFirestore.instance.collection('users').doc(uid).get(),
+          builder: (context, snap) {
+            final user = snap.data?.data() ?? <String, dynamic>{};
+            return Container(width: double.infinity, padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(12)),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('SUBMITTING USER', style: TextStyle(color: Color(0xFFF6A623), fontWeight: FontWeight.bold)),
+                _field('User UID', uid),
+                ...user.entries.where((entry) => !_sensitive(entry.key))
+                    .map((entry) => _field('Profile • ' + entry.key, entry.value)),
+                if (user.isEmpty) ...[
+                  _field('Full name', data['fullName']),
+                  _field('Email', data['email']),
+                  _field('Phone', data['phone']),
+                ],
+              ]));
+          }),
+        const SizedBox(height: 12),
+        Align(alignment: Alignment.centerLeft, child: Text('SUBMISSION DATA • ' + doc.id, style: const TextStyle(color: Color(0xFFF6A623), fontWeight: FontWeight.bold))),
+        ...data.entries.map((e) => _field(e.key, e.value)),
+        if (status == 'pending') ...[
+          const SizedBox(height: 12),
+          Row(children: [
+            Expanded(child: OutlinedButton.icon(onPressed: _busy ? null : () => _review(doc.id, 'rejected'), icon: const Icon(Icons.close, color: Colors.red), label: const Text('Reject', style: TextStyle(color: Colors.red)))),
+            const SizedBox(width: 12),
+            Expanded(child: FilledButton.icon(onPressed: _busy ? null : () => _review(doc.id, 'approved'), icon: const Icon(Icons.check), label: const Text('Approve'))),
+          ]),
         ],
-      ),
-    );
+        Align(alignment: Alignment.centerLeft, child: TextButton.icon(
+          onPressed: () => Clipboard.setData(ClipboardData(text: doc.id)),
+          icon: const Icon(Icons.copy), label: const Text('Copy submission ID'))),
+      ]));
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFF0A0A0A),
-      appBar: AppBar(
-        backgroundColor: Colors.orange,
-        title: const Text('KYC Submissions', style: TextStyle(color: Colors.black)),
-        iconTheme: const IconThemeData(color: Colors.black),
-      ),
-      body: Padding(
-        padding: const EdgeInsets.all(12.0),
-        child: Column(
-          children: [
-            Row(
-              children: [
-                const Text('Filter by Status:', style: TextStyle(color: Colors.white)),
-                const SizedBox(width: 8),
-                DropdownButton<String>(
-                  value: searchStatus.isEmpty ? null : searchStatus,
-                  hint: const Text('All', style: TextStyle(color: Colors.white)),
-                  dropdownColor: Colors.black,
-                  style: const TextStyle(color: Colors.white),
-                  items: ['approved', 'rejected', 'pending']
-                      .map((status) => DropdownMenuItem(
-                            value: status,
-                            child: Text(status.toUpperCase()),
-                          ))
-                      .toList(),
-                  onChanged: (value) {
-                    setState(() {
-                      searchStatus = value ?? '';
-                      currentPage = 0;
-                    });
-                  },
-                ),
-                const SizedBox(width: 24),
-                Expanded(
-                  child: TextField(
-                    controller: timestampSearchController,
-                    style: const TextStyle(color: Colors.white),
-                    decoration: InputDecoration(
-                      hintText: 'Search by Timestamp',
-                      hintStyle: const TextStyle(color: Colors.white54),
-                      filled: true,
-                      fillColor: Colors.grey[800],
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: BorderSide.none,
-                      ),
-                      suffixIcon: IconButton(
-                        icon: const Icon(Icons.search, color: Colors.orange),
-                        onPressed: () {
-                          setState(() {
-                            timestampSearch = timestampSearchController.text.trim();
-                            currentPage = 0;
-                          });
-                        },
-                      ),
-                    ),
-                    onChanged: (value) {
-                      setState(() {
-                        timestampSearch = value.trim();
-                        currentPage = 0;
-                      });
-                    },
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Expanded(
-              child: StreamBuilder<QuerySnapshot>(
-                stream: firestore.collection('kyc_submissions').orderBy('timestamp', descending: true).snapshots(),
-                builder: (context, snapshot) {
-                  if (snapshot.hasError) {
-                    return Center(child: Text('Error: ${snapshot.error}', style: TextStyle(color: Colors.white)));
-                  }
-                  if (!snapshot.hasData) {
-                    return const Center(child: CircularProgressIndicator(color: Colors.orange));
-                  }
-
-                  List<QueryDocumentSnapshot> docs = snapshot.data!.docs;
-
-                  docs = docs.where((doc) {
-                    final data = doc.data() as Map<String, dynamic>;
-                    final status = (data['kycstatus'] ?? '').toString().toLowerCase();
-                    final timestamp = formatTimestamp(data['timestamp']);
-                    final matchesStatus = searchStatus.isEmpty || status == searchStatus;
-                    final matchesTimestamp = timestampSearch.isEmpty || timestamp.contains(timestampSearch);
-                    return matchesStatus && matchesTimestamp;
-                  }).toList();
-
-                  if (docs.isEmpty) {
-                    return const Center(child: Text('No KYC Submissions Found', style: TextStyle(color: Colors.white)));
-                  }
-
-                  final totalPages = (docs.length / itemsPerPage).ceil();
-                  final paginatedDocs = docs.skip(currentPage * itemsPerPage).take(itemsPerPage).toList();
-
-                  return LayoutBuilder(
-                    builder: (context, constraints) {
-                      if (constraints.maxWidth > 800) {
-                        return Column(
-                          children: [
-                            Expanded(
-                              child: SingleChildScrollView(
-                                scrollDirection: Axis.horizontal,
-                                child: DataTable(
-                                  headingRowColor: MaterialStateProperty.all(Colors.orange.withOpacity(0.9)),
-                                  dataRowColor: MaterialStateProperty.all(Colors.grey[900]),
-                                  columns: const [
-                                    DataColumn(label: Text('User ID', style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold))),
-                                    DataColumn(label: Text('Front ID', style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold))),
-                                    DataColumn(label: Text('Back ID', style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold))),
-                                    DataColumn(label: Text('Selfie Video', style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold))),
-                                    DataColumn(label: Text('Timestamp', style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold))),
-                                    DataColumn(label: Text('Status', style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold))),
-                                    DataColumn(label: Text('Actions', style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold))),
-                                  ],
-                                  rows: paginatedDocs.map((doc) {
-                                    final data = doc.data() as Map<String, dynamic>;
-                                    final status = (data['kycstatus'] ?? 'pending').toString().toLowerCase();
-                                    final isPending = status == 'pending';
-                                    return DataRow(cells: [
-DataCell(
-  PopupMenuButton<String>(
-    icon: const Icon(Icons.more_vert, color: Colors.orange),
-    onSelected: (value) async {
-      await firestore.collection('kyc_submissions').doc(doc.id).update({
-        'kycstatus': value,
-      });
-
-      await firestore.collection('users').doc(data['user_id']).update({
-        'kycstatus': value,
-      });
-    },
-    itemBuilder: (context) => const [
-      PopupMenuItem(value: 'approved', child: Text('Approve')),
-      PopupMenuItem(value: 'rejected', child: Text('Reject')),
-      PopupMenuItem(value: 'pending', child: Text('Set Pending')),
-    ],
-  ),
-),
-
-                                      DataCell(
-                                        GestureDetector(
-                                          onTap: () => openUrl(data['frontDocumentUrl']),
-                                          child: const Icon(Icons.image, color: Colors.orange),
-                                        ),
-                                      ),
-                                      DataCell(
-                                        GestureDetector(
-                                          onTap: () => openUrl(data['backDocumentUrl']),
-                                          child: const Icon(Icons.image, color: Colors.orange),
-                                        ),
-                                      ),
-                                      DataCell(
-                                        GestureDetector(
-                                          onTap: () => openUrl(data['selfieVideoUrl']),
-                                          child: const Icon(Icons.videocam, color: Colors.orange),
-                                        ),
-                                      ),
-                                      DataCell(Text(formatTimestamp(data['timestamp']), style: const TextStyle(color: Colors.white))),
-                                      DataCell(
-                                        Text(
-                                          status.toUpperCase(),
-                                          style: TextStyle(
-                                            color: status == 'approved' ? Colors.green : status == 'rejected' ? Colors.red : Colors.orange,
-                                            fontWeight: FontWeight.bold,
-                                          ),
-                                        ),
-                                      ),
-                                      DataCell(
-                                        isPending
-                                            ? PopupMenuButton<String>(
-                                                icon: const Icon(Icons.more_vert, color: Colors.orange),
-                                                onSelected: (value) async {
-                                                  if (value == 'approve' || value == 'reject') {
-                                                    await firestore.collection('kyc_submissions').doc(doc.id).update({
-                                                      'kycstatus': value == 'approve' ? 'approved' : 'rejected',
-                                                    });
-                                                  }
-                                                },
-                                                itemBuilder: (context) => const [
-                                                  PopupMenuItem(value: 'approve', child: Text('Approve')),
-                                                  PopupMenuItem(value: 'reject', child: Text('Reject')),
-                                                ],
-                                              )
-                                            : const SizedBox(),
-                                      ),
-
-                                     DataCell(
-  IconButton(
-    icon: const Icon(Icons.delete, color: Colors.red),
-    
-     onPressed: () {
-  final userId = data['user_id'] ?? 'Unknown';
-
-  showDialog(
-    context: context,
-    builder: (context) => AlertDialog(
-      backgroundColor: Colors.grey[900],
-      title: const Text(
-        "Confirm Delete",
-        style: TextStyle(color: Colors.white),
-      ),
-      content: Text(
-        "Are you sure you want to delete the KYC submission for:\n\n$userId ?",
-        style: const TextStyle(color: Colors.white70),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text(
-            "Cancel",
-            style: TextStyle(color: Colors.grey),
-          ),
-        ),
-        TextButton(
-          onPressed: () async {
-            Navigator.pop(context);
-
-            await firestore
-                .collection('users')
-                .doc(userId)
-                .update({'kycstatus': 'pending'});
-
-            await firestore
-                .collection('kyc_submissions')
-                .doc(doc.id)
-                .delete();
-          },
-          child: const Text(
-            "Delete",
-            style: TextStyle(color: Colors.red),
-          ),
-        ),
-      ],
-    ),
-  );
-},
-
-    
-  ),
-),
-
-
-                                    ]);
-                                  }).toList(),
-                                ),
-                              ),
-                            ),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                IconButton(icon: const Icon(Icons.arrow_back, color: Colors.orange), onPressed: currentPage > 0 ? () => setState(() => currentPage--) : null),
-                                Text('Page ${currentPage + 1} of $totalPages', style: const TextStyle(color: Colors.white)),
-                                IconButton(icon: const Icon(Icons.arrow_forward, color: Colors.orange), onPressed: currentPage < totalPages - 1 ? () => setState(() => currentPage++) : null),
-                              ],
-                            ),
-                          ],
-                        );
-                      }
-
-                      return ListView.builder(
-                        itemCount: paginatedDocs.length,
-                        itemBuilder: (context, index) {
-                          final doc = paginatedDocs[index];
-                          final data = doc.data() as Map<String, dynamic>;
-                          final status = (data['kycstatus'] ?? 'pending').toString().toLowerCase();
-                          // ignore: unused_local_variable
-                          final isPending = status == 'pending';
-
-                          return Card(
-                            color: Colors.grey[900],
-                            margin: const EdgeInsets.only(bottom: 12),
-                            child: Padding(
-                              padding: const EdgeInsets.all(12),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-Row(
-  crossAxisAlignment: CrossAxisAlignment.start,
-  children: [
-    const Text(
-      'User ID: ',
-      style: TextStyle(color: Colors.orange, fontWeight: FontWeight.bold),
-    ),
-    Expanded( // 👈 This makes the text wrap automatically
-      child: GestureDetector(
-        onTap: () {
-          Clipboard.setData(ClipboardData(text: data['user_id'] ?? ''));
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('User ID copied'), backgroundColor: Colors.orange),
-          );
-        },
-        child: MouseRegion(
-          cursor: SystemMouseCursors.click,
-          child: Text(
-            data['user_id'] ?? '-',
-            style: const TextStyle(
-              color: Colors.white,
-              decoration: TextDecoration.underline,
-              overflow: TextOverflow.visible, // 👈 ensure wrapping instead of ellipsis
-            ),
-            softWrap: true, // 👈 wrap long text
-          ),
-        ),
-      ),
-    ),
-  ],
-),
-
-                                  Row(
-                                    children: [
-                                      const Text('Front ID: ', style: TextStyle(color: Colors.orange, fontWeight: FontWeight.bold)),
-                                      IconButton(icon: const Icon(Icons.image, color: Colors.orange), onPressed: () => openUrl(data['frontDocumentUrl'])),
-                                    ],
-                                  ),
-                                  Row(
-                                    children: [
-                                      const Text('Back ID: ', style: TextStyle(color: Colors.orange, fontWeight: FontWeight.bold)),
-                                      IconButton(icon: const Icon(Icons.image, color: Colors.orange), onPressed: () => openUrl(data['backDocumentUrl'])),
-                                    ],
-                                  ),
-                                  Row(
-                                    children: [
-                                      const Text('Selfie Video: ', style: TextStyle(color: Colors.orange, fontWeight: FontWeight.bold)),
-                                      IconButton(icon: const Icon(Icons.videocam, color: Colors.orange), onPressed: () => openUrl(data['selfieVideoUrl'])),
-                                    ],
-                                  ),
-                                  infoRow('Timestamp', formatTimestamp(data['timestamp'])),
-                                  Row(
-  children: [
-    const Text(
-      'Status: ',
-      style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-    ),
-    Text(
-      status.toUpperCase(),
-      style: TextStyle(
-        color: status == 'approved'
-            ? Colors.green
-            : status == 'rejected'
-                ? Colors.red
-                : Colors.orange,
-        fontWeight: FontWeight.bold,
-      ),
-    ),
-    const Spacer(),
-
-    // 🔹 STATUS MENU
-    PopupMenuButton<String>(
-      icon: const Icon(Icons.more_vert, color: Colors.orange),
-      onSelected: (value) async {
-        await firestore.collection('kyc_submissions').doc(doc.id).update({
-          'kycstatus': value,
-        });
-
-        await firestore.collection('users').doc(data['user_id']).update({
-          'kycstatus': value,
-        });
-      },
-      itemBuilder: (context) => const [
-        PopupMenuItem(value: 'approved', child: Text('Approve')),
-        PopupMenuItem(value: 'rejected', child: Text('Reject')),
-        PopupMenuItem(value: 'pending', child: Text('Set Pending')),
-      ],
-    ),
-
-    // 🔹 DELETE BUTTON (NEW)
-   IconButton(
-  icon: const Icon(Icons.delete, color: Colors.red),
-  onPressed: () {   // ✅ onPressed belongs HERE
-    final userId = data['user_id'] ?? 'Unknown';
-
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: Colors.grey[900],
-        title: const Text(
-          "Confirm Delete",
-          style: TextStyle(color: Colors.white),
-        ),
-        content: Text(
-          "Are you sure you want to delete the KYC submission for:\n\n$userId ?",
-          style: const TextStyle(color: Colors.white70),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text("Cancel"),
-          ),
-          TextButton(
-            onPressed: () async {
-              Navigator.pop(context);
-
-              await firestore
-                  .collection('users')
-                  .doc(userId)
-                  .update({'kycstatus': 'pending'});
-
-              await firestore
-                  .collection('kyc_submissions')
-                  .doc(doc.id)
-                  .delete();
-            },
-            child: const Text(
-              "Delete",
-              style: TextStyle(color: Colors.red),
-            ),
-          ),
-        ],
-      ),
-    );
-  },
-),
-
-  ],
-),
-
-                                ],
-                              ),
-                            ),
-                          );
-                        },
-                      );
-                    },
-                  );
-                },
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
+    Query<Map<String, dynamic>> query = FirebaseFirestore.instance.collection('kyc_submissions')
+        .orderBy('timestamp', descending: true).limit(_limit);
+    return Scaffold(appBar: AppBar(title: const Text('KYC review')), body: Padding(
+      padding: const EdgeInsets.all(16), child: Column(children: [
+        TextField(controller: _search, decoration: const InputDecoration(prefixIcon: Icon(Icons.search), labelText: 'Search name, email, UID or submission ID', border: OutlineInputBorder()),
+          onChanged: (v) => setState(() => _query = v.trim().toLowerCase())),
+        const SizedBox(height: 12),
+        Align(alignment: Alignment.centerLeft, child: SegmentedButton<String>(
+          segments: const [
+            ButtonSegment(value: 'pending', label: Text('Pending')),
+            ButtonSegment(value: 'approved', label: Text('Approved')),
+            ButtonSegment(value: 'rejected', label: Text('Rejected')),
+            ButtonSegment(value: 'all', label: Text('All')),
+          ], selected: {_status}, onSelectionChanged: (v) => setState(() => _status = v.first))),
+        const SizedBox(height: 12),
+        Expanded(child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(stream: query.snapshots(), builder: (context, snapshot) {
+          if (snapshot.hasError) return Center(child: Text('Unable to load KYC: ' + snapshot.error.toString()));
+          if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+          final hasMore = snapshot.data!.docs.length == _limit;
+          final docs = snapshot.data!.docs.where((doc) {
+            if (_query.isEmpty) return true;
+            final d = doc.data();
+            final state = (d['kycstatus'] ?? 'pending').toString().toLowerCase();
+            if (_status != 'all' && state != _status) return false;
+            final uid = (d['user_id'] ?? '').toString();
+            final name = (d['fullName'] ?? '').toString();
+            final email = (d['email'] ?? '').toString();
+            final phone = (d['phone'] ?? '').toString();
+            return (doc.id + ' ' + uid + ' ' + name + ' ' + email + ' ' + phone).toLowerCase().contains(_query);
+          }).toList();
+          docs.sort((a, b) {
+            final at = a.data()['timestamp']; final bt = b.data()['timestamp'];
+            final am = at is Timestamp ? at.millisecondsSinceEpoch : 0;
+            final bm = bt is Timestamp ? bt.millisecondsSinceEpoch : 0;
+            return bm.compareTo(am);
+          });
+          if (docs.isEmpty) return const Center(child: Text('No KYC submissions in this filter.'));
+          return ListView.builder(itemCount: docs.length + (hasMore ? 1 : 0), itemBuilder: (_, i) {
+            if (i == docs.length) return Padding(padding: const EdgeInsets.all(12), child: OutlinedButton.icon(onPressed: () => setState(() => _limit += 50), icon: const Icon(Icons.expand_more), label: const Text('Load 50 more submissions')));
+            return _card(docs[i]);
+          });
+        })),
+      ])));
   }
 }
-
-// showDialog
