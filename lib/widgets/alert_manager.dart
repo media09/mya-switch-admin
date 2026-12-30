@@ -57,15 +57,16 @@ class AlertManagerController extends ChangeNotifier {
     final queries = _pendingQueries();
     final entries = await Future.wait(queries.entries.map((entry) async {
       try {
-        return MapEntry(entry.key, await entry.value.get());
+        return MapEntry<String, QuerySnapshot<Map<String, dynamic>>?>(entry.key, await entry.value.get());
       } catch (error) {
         debugPrint('Unable to load pending ' + entry.key + ': ' + error.toString());
-        return MapEntry<String, QuerySnapshot<Map<String, dynamic>>>(entry.key,
-            await firestore.collection(entry.key).limit(0).get());
+        return MapEntry<String, QuerySnapshot<Map<String, dynamic>>?>(entry.key, null);
       }
     }));
     for (final result in entries) {
-      for (final doc in result.value.docs) {
+      final resultSnapshot = result.value;
+      if (resultSnapshot == null) continue;
+      for (final doc in resultSnapshot.docs) {
         final data = doc.data();
         if (result.key == 'transactions' && data['transfer_type'] != 'verto') continue;
         final key = result.key + '_' + doc.id;
