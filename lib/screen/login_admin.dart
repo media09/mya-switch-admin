@@ -1,196 +1,103 @@
-import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/material.dart';
 
 class LoginAdminPage extends StatefulWidget {
   const LoginAdminPage({super.key});
-
   @override
   State<LoginAdminPage> createState() => _LoginAdminPageState();
 }
 
 class _LoginAdminPageState extends State<LoginAdminPage> with SingleTickerProviderStateMixin {
-  final TextEditingController _emailController = TextEditingController();
-  final TextEditingController _passwordController = TextEditingController();
-  final FirebaseAuth _auth = FirebaseAuth.instance;
-
-  late AnimationController _controller;
-  late Animation<double> _animation;
-  bool _obscurePassword = true;
-
-
-  bool _isLoading = false;
+  final _email = TextEditingController();
+  final _password = TextEditingController();
+  final _auth = FirebaseAuth.instance;
+  late final AnimationController _controller;
+  late final Animation<double> _fade;
+  bool _obscure = true;
+  bool _busy = false;
   String? _error;
 
   @override
   void initState() {
     super.initState();
-    _controller = AnimationController(duration: const Duration(milliseconds: 700), vsync: this);
-    _animation = CurvedAnimation(parent: _controller, curve: Curves.easeIn);
-    _controller.forward();
-
+    _controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 500))..forward();
+    _fade = CurvedAnimation(parent: _controller, curve: Curves.easeIn);
     _checkCurrentUser();
+  }
+
+  Future<bool> _hasAdminClaim(User user, {bool refresh = false}) async {
+    final token = await user.getIdTokenResult(refresh);
+    return token.claims?['admin'] == true;
   }
 
   Future<void> _checkCurrentUser() async {
     final user = _auth.currentUser;
-    if (user != null) {
-      final isAdmin = await _isAdmin(user.email);
-      if (isAdmin && mounted) {
+    if (user == null) return;
+    try {
+      if (await _hasAdminClaim(user, refresh: true) && mounted) {
         Navigator.pushReplacementNamed(context, '/dashboard');
       } else {
         await _auth.signOut();
       }
-    }
-  }
-
-  Future<bool> _isAdmin(String? email) async {
-    if (email == null) return false;
-    try {
-      final doc = await FirebaseFirestore.instance.collection('admins').doc(email).get();
-      return doc.exists;
     } catch (_) {
-      return false;
+      await _auth.signOut();
     }
   }
 
   Future<void> _login() async {
-    setState(() {
-      _isLoading = true;
-      _error = null;
-    });
-
+    if (_busy) return;
+    setState(() { _busy = true; _error = null; });
     try {
-      final email = _emailController.text.trim().toLowerCase();
-      final password = _passwordController.text.trim();
-
-      print('🔐 Attempting login for: $email');
-
-      await _auth.signInWithEmailAndPassword(email: email, password: password);
-      final user = _auth.currentUser;
-
-      if (user == null) {
-        throw FirebaseAuthException(
-          code: 'no-user',
-          message: 'Unexpected error: user not found after login.',
-        );
-      }
-
-      print('✅ Firebase login successful for ${user.email}');
-
-      final isAdmin = await _isAdmin(email);
-      if (!isAdmin) {
-        print('🚫 Access denied: $email not found in admins collection');
-        setState(() {
-          _error = 'Access denied: You are not authorized as admin.';
-        });
+      final credential = await _auth.signInWithEmailAndPassword(
+        email: _email.text.trim().toLowerCase(),
+        password: _password.text,
+      );
+      final user = credential.user;
+      if (user == null || !await _hasAdminClaim(user, refresh: true)) {
         await _auth.signOut();
-        return;
+        throw Exception('This account does not have the required MYA SWITCH administrator permission.');
       }
-
       if (!mounted) return;
-      setState(() {
-        _isLoading = false;
-      });
-
-      print('✅ Admin access granted for: $email');
       Navigator.pushReplacementNamed(context, '/dashboard');
     } on FirebaseAuthException catch (e) {
-      print('❌ FirebaseAuthException: ${e.message}');
-      setState(() {
-        _error = e.message;
-      });
+      if (mounted) setState(() => _error = e.message ?? e.code);
     } catch (e) {
-      print('❌ Unexpected error: $e');
-      setState(() {
-        _error = 'Unexpected error: $e';
-      });
+      if (mounted) setState(() => _error = e.toString().replaceFirst('Exception: ', ''));
     } finally {
-      if (!mounted) return;
-      setState(() {
-        _isLoading = false;
-      });
+      if (mounted) setState(() => _busy = false);
     }
   }
 
-  Widget _buildLoginForm() {
-    return FadeTransition(
-      opacity: _animation,
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const Text(
-            'Admin Login',
-            style: TextStyle(fontSize: 32, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 32),
-          SizedBox(
-            width: 300,
-            child: TextField(
-              controller: _emailController,
-              decoration: const InputDecoration(
-                labelText: 'Email',
-                border: OutlineInputBorder(),
-              ),
-            ),
-          ),
-          const SizedBox(height: 16),
-          SizedBox(
-            width: 300,
-            child: TextField(
-  controller: _passwordController,
-  obscureText: _obscurePassword,
-  enabled: !_isLoading,
-  decoration: InputDecoration(
-    labelText: 'Password',
-    border: const OutlineInputBorder(),
-    suffixIcon: IconButton(
-      icon: Icon(
-        _obscurePassword ? Icons.visibility_off : Icons.visibility,
-        color: Colors.grey,
-      ),
-      onPressed: () {
-        setState(() {
-          _obscurePassword = !_obscurePassword;
-        });
-      },
-    ),
-  ),
-),
-
-          ),
-          if (_error != null) ...[
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: Center(child: SingleChildScrollView(
+      padding: const EdgeInsets.all(24),
+      child: FadeTransition(opacity: _fade, child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 420),
+        child: Card(child: Padding(padding: const EdgeInsets.all(28), child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.admin_panel_settings, size: 56, color: Color(0xFFF6A623)),
             const SizedBox(height: 12),
-            Text(_error!, style: const TextStyle(color: Colors.red)),
+            Text('MYA SWITCH ADMIN', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
+            const SizedBox(height: 6),
+            const Text('Secure administrator access'),
+            const SizedBox(height: 28),
+            TextField(controller: _email, keyboardType: TextInputType.emailAddress, autocorrect: false, decoration: const InputDecoration(labelText: 'Administrator email', prefixIcon: Icon(Icons.email_outlined), border: OutlineInputBorder())),
+            const SizedBox(height: 16),
+            TextField(controller: _password, obscureText: _obscure, onSubmitted: (_) => _login(), decoration: InputDecoration(labelText: 'Password', prefixIcon: const Icon(Icons.lock_outline), border: const OutlineInputBorder(), suffixIcon: IconButton(icon: Icon(_obscure ? Icons.visibility_off : Icons.visibility), onPressed: () => setState(() => _obscure = !_obscure)))),
+            if (_error != null) ...[
+              const SizedBox(height: 16),
+              Text(_error!, style: const TextStyle(color: Colors.red), textAlign: TextAlign.center),
+            ],
+            const SizedBox(height: 24),
+            SizedBox(width: double.infinity, child: FilledButton(onPressed: _busy ? null : _login, child: _busy ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Sign in'))),
           ],
-          const SizedBox(height: 24),
-          ElevatedButton(
-            onPressed: _isLoading ? null : _login,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.blueAccent,
-              padding: const EdgeInsets.symmetric(horizontal: 60, vertical: 16),
-            ),
-            child: _isLoading
-                ? const CircularProgressIndicator(color: Colors.white)
-                : const Text('Login'),
-          ),
-        ],
-      ),
-    );
-  }
+        ))),
+      )),
+    )),
+  );
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: Center(child: _buildLoginForm()),
-    );
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    _emailController.dispose();
-    _passwordController.dispose();
-    super.dispose();
-  }
+  void dispose() { _controller.dispose(); _email.dispose(); _password.dispose(); super.dispose(); }
 }
