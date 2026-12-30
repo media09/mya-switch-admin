@@ -57,13 +57,21 @@ class _AdminNavigationScaffoldState extends State<AdminNavigationScaffold>
         Tween<double>(begin: 0.0, end: 1.0).animate(_controller);
   }
 
-  void _checkAuthentication() {
+  Future<void> _checkAuthentication() async {
     final user = FirebaseAuth.instance.currentUser;
-    if (user == null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        Navigator.pushReplacementNamed(context, '/admin_login');
-      });
+    var allowed = false;
+    if (user != null) {
+      try {
+        final token = await user.getIdTokenResult(true);
+        allowed = token.claims?['admin'] == true;
+      } catch (_) {
+        allowed = false;
+      }
     }
+    if (!mounted || allowed) return;
+    await FirebaseAuth.instance.signOut();
+    if (!mounted) return;
+    Navigator.pushReplacementNamed(context, '/admin_login');
   }
 
   void _navigateTo(int index) {
