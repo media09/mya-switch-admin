@@ -46,7 +46,7 @@ class AlertManagerController extends ChangeNotifier {
 
   Future<void> _loadReadDocuments() async {
     try {
-      final snapshot = await firestore.collection('read_documents').limit(1000).get();
+      final snapshot = await firestore.collection('read_documents').orderBy('readAt', descending: true).limit(1000).get();
       for (final doc in snapshot.docs) { _readDocuments.add(doc.id); }
     } catch (error) {
       debugPrint('Unable to load notification read-state: ' + error.toString());
@@ -120,7 +120,7 @@ class AlertManagerController extends ChangeNotifier {
       _subscriptions.add(subscription);
     }
 
-    _subscriptions.add(firestore.collection('read_documents').snapshots().listen((snapshot) {
+    _subscriptions.add(firestore.collection('read_documents').orderBy('readAt', descending: true).limit(1000).snapshots().listen((snapshot) {
       if (_disposed) return;
       var changed = false;
       for (final change in snapshot.docChanges) {
