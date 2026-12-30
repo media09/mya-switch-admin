@@ -26,6 +26,7 @@ class _AdminOperationsPageState extends State<AdminOperationsPage> {
   String _status = 'pending';
   String _operation = 'all';
   String _term = '';
+  int _limit = 50;
   final Set<String> _working = {};
 
   @override
@@ -195,6 +196,7 @@ class _AdminOperationsPageState extends State<AdminOperationsPage> {
   Widget build(BuildContext context) {
     Query<Map<String, dynamic>> query = FirebaseFirestore.instance.collection(widget.collection);
     if (widget.typeFilter != null) query = query.where(widget.typeFilter!, isEqualTo: widget.typeValue);
+    query = query.limit(_limit);
     return Scaffold(appBar: widget.showAppBar ? AppBar(title: Text(widget.title)) : null, body: Padding(
       padding: const EdgeInsets.all(16), child: Column(children: [
         TextField(controller: _search, decoration: const InputDecoration(prefixIcon: Icon(Icons.search), labelText: 'Search transaction, user, phone or reference', border: OutlineInputBorder()),
@@ -240,7 +242,10 @@ class _AdminOperationsPageState extends State<AdminOperationsPage> {
             return (bt is Timestamp ? bt.millisecondsSinceEpoch : 0).compareTo(at is Timestamp ? at.millisecondsSinceEpoch : 0);
           });
           if (docs.isEmpty) return const Center(child: Text('No records match this filter.'));
-          return ListView.builder(itemCount: docs.length, itemBuilder: (_, i) => _card(docs[i]));
+          return ListView.builder(itemCount: docs.length + (docs.length == _limit ? 1 : 0), itemBuilder: (_, i) {
+            if (i == docs.length) return Padding(padding: const EdgeInsets.all(12), child: OutlinedButton.icon(onPressed: () => setState(() => _limit += 50), icon: const Icon(Icons.expand_more), label: const Text('Load 50 more records')));
+            return _card(docs[i]);
+          });
         })),
       ])));
   }
