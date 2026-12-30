@@ -15,9 +15,16 @@ class AdminAutomaticTopUpsPage extends StatelessWidget {
           Tab(text: 'PayPal'),
         ]),
       ),
-      body: const TabBarView(children: [
-        AdminOperationsPage(collection: 'fund_transactions', title: 'MTN top-ups', automatic: true, showAppBar: false),
-        AdminOperationsPage(collection: 'paypal_wallet_topups', title: 'PayPal top-ups', automatic: true, showAppBar: false),
+      body: const Column(children: [
+        Padding(
+          padding: EdgeInsets.fromLTRB(16, 10, 16, 0),
+          child: Text('These top-ups are confirmed and credited by the payment backend. “PENDING_APPROVAL” on a PayPal order means checkout/capture is still pending — it is not an administrator approval task. This area is monitoring only.',
+            style: TextStyle(color: Colors.orange), textAlign: TextAlign.center),
+        ),
+        Expanded(child: TabBarView(children: [
+          AdminOperationsPage(collection: 'fund_transactions', title: 'MTN top-ups', automatic: true, showAppBar: false),
+          AdminOperationsPage(collection: 'paypal_wallet_topups', title: 'PayPal top-ups', automatic: true, showAppBar: false),
+        ])),
       ]),
     ),
   );
