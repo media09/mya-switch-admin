@@ -24,6 +24,7 @@ import 'package:admin_switch/screen/fund_transfer.dart';
 import 'package:admin_switch/screen/PayoutMethodsManagementScreen.dart';
 import 'package:admin_switch/screen/admin_operations_page.dart';
 import 'package:admin_switch/screen/admin_bank_accounts_page.dart';
+import 'package:admin_switch/screen/admin_automatic_topups_page.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 
@@ -119,7 +120,7 @@ class MyApp extends StatelessWidget {
             break;
             case '/funding':
             builder = (context) =>
-                const AdminNavigationScaffold(child: AdminOperationsPage(collection: 'fund_transactions', title: 'Automatic wallet top-ups', automatic: true));
+                const AdminNavigationScaffold(child: AdminAutomaticTopUpsPage());
             break;
           case '/western_send':
             builder = (context) => const AdminNavigationScaffold(child: AdminOperationsPage(collection: 'west_union', title: 'Western Union — Send', typeFilter: 'type', typeValue: 'send'));
