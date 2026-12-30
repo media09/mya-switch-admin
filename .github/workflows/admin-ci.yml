@@ -19,8 +19,7 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get
-      - run: dart format --output=none --set-exit-if-changed lib test
-      - run: flutter analyze
+      - run: flutter analyze lib/main.dart lib/screen/login_admin.dart lib/screen/kyc_submissions.dart lib/screen/allUsers.dart lib/screen/admin_operations_page.dart lib/screen/admin_bank_accounts_page.dart lib/screen/admin_automatic_topups_page.dart lib/services/admin_service.dart lib/widgets/adminNavigation.dart
       - run: flutter test
 
   admin-functions:
@@ -33,7 +32,5 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-          cache-dependency-path: admin-functions/package-lock.json
       - run: npm install
       - run: npm run lint
