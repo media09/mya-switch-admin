@@ -237,7 +237,10 @@ class _AdminOperationsPageState extends State<AdminOperationsPage> {
           final docs = snapshot.data!.docs.where((doc) {
             final d = doc.data();
             final state = (d['status'] ?? d['payment_status'] ?? '').toString().toLowerCase();
-            final statusOk = _status == 'all' || state == _status || (_status == 'pending' && ['initiating','creating','processing','awaiting_manual_payout','pending_approval'].contains(state));
+            final statusOk = _status == 'all' ||
+              (_status == 'pending' && ['pending','initiating','creating','processing','awaiting_manual_payout','pending_approval'].contains(state)) ||
+              (_status == 'approved' && ['approved','success','successful','paid','completed'].contains(state)) ||
+              (_status == 'rejected' && ['rejected','failed','cancelled'].contains(state));
             final operationOk = widget.collection != 'mtn_payments' || _operation == 'all' || d['service_type'] == _operation || d['type'] == _operation || (_operation == 'prepaid_card' && d['card'] != null);
             final typeOk = widget.typeFilter == null || d[widget.typeFilter] == widget.typeValue;
             final text = (doc.id + ' ' + d.toString()).toLowerCase();
