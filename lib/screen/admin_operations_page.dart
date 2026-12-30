@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:open_url/open_url.dart';
 import '../services/admin_service.dart';
+import '../models/admin_operation_policy.dart';
 
 class AdminOperationsPage extends StatefulWidget {
   final String collection;
@@ -138,8 +139,10 @@ class _AdminOperationsPageState extends State<AdminOperationsPage> {
     final reviewableStatus = status == 'pending' ||
       (widget.collection == 'transactions' && status == 'processing') ||
       (widget.collection == 'withdrawals' && ['approved', 'processing'].contains(status));
-    final canReview = !widget.automatic && reviewableStatus &&
-      ['mtn_payments', 'west_union', 'transactions', 'withdrawals'].contains(widget.collection);
+    final canReview = !widget.automatic && reviewableStatus && AdminOperationPolicy.requiresAdminApproval(
+      widget.collection,
+      operationType: (data['transfer_type'] ?? data['type'])?.toString(),
+    );
     final isReceive = widget.collection == 'west_union' && data['type'] == 'receive';
     return Card(margin: const EdgeInsets.only(bottom: 12), child: ExpansionTile(
       title: Text((data['transactionId'] ?? data['transaction_id'] ?? data['withdrawal_id'] ?? doc.id).toString(), style: const TextStyle(fontWeight: FontWeight.bold)),
