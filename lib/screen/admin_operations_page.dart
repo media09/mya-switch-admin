@@ -199,8 +199,8 @@ class _AdminOperationsPageState extends State<AdminOperationsPage> {
   @override
   Widget build(BuildContext context) {
     Query<Map<String, dynamic>> query = FirebaseFirestore.instance.collection(widget.collection);
-    if (widget.typeFilter != null) query = query.where(widget.typeFilter!, isEqualTo: widget.typeValue);
-    query = query.limit(_limit);
+    final timeField = widget.collection == 'paypal_wallet_topups' ? 'created_at' : 'timestamp';
+    query = query.orderBy(timeField, descending: true).limit(_limit);
     return Scaffold(appBar: widget.showAppBar ? AppBar(title: Text(widget.title)) : null, body: Padding(
       padding: const EdgeInsets.all(16), child: Column(children: [
         TextField(controller: _search, decoration: const InputDecoration(prefixIcon: Icon(Icons.search), labelText: 'Search transaction, UID, phone or reference', border: OutlineInputBorder()),
@@ -239,11 +239,12 @@ class _AdminOperationsPageState extends State<AdminOperationsPage> {
             final state = (d['status'] ?? d['payment_status'] ?? '').toString().toLowerCase();
             final statusOk = _status == 'all' || state == _status || (_status == 'pending' && ['initiating','creating','processing','awaiting_manual_payout','pending_approval'].contains(state));
             final operationOk = widget.collection != 'mtn_payments' || _operation == 'all' || d['service_type'] == _operation || d['type'] == _operation || (_operation == 'prepaid_card' && d['card'] != null);
+            final typeOk = widget.typeFilter == null || d[widget.typeFilter] == widget.typeValue;
             final text = (doc.id + ' ' + d.toString()).toLowerCase();
-            return statusOk && operationOk && (_term.isEmpty || text.contains(_term));
+            return statusOk && operationOk && typeOk && (_term.isEmpty || text.contains(_term));
           }).toList();
           docs.sort((a,b) {
-            final at = a.data()['timestamp']; final bt = b.data()['timestamp'];
+            final at = a.data()[timeField]; final bt = b.data()[timeField];
             return (bt is Timestamp ? bt.millisecondsSinceEpoch : 0).compareTo(at is Timestamp ? at.millisecondsSinceEpoch : 0);
           });
           if (docs.isEmpty) return const Center(child: Text('No records match this filter.'));
