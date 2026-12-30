@@ -184,8 +184,8 @@ class AuthGate extends StatelessWidget {
               return const Scaffold(body: Center(child: CircularProgressIndicator()));
             }
             if (token.hasError || token.data?.claims?['admin'] != true) {
-              FirebaseAuth.instance.signOut();
-              WidgetsBinding.instance.addPostFrameCallback((_) {
+              WidgetsBinding.instance.addPostFrameCallback((_) async {
+                await FirebaseAuth.instance.signOut();
                 if (context.mounted) Navigator.pushReplacementNamed(context, '/admin_login');
               });
               return const Scaffold(body: Center(child: Text('Administrator access required.')));
