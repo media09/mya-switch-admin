@@ -127,26 +127,23 @@ class _SuperAdminDashboardState extends State<SuperAdminDashboard> {
     return 2;
   }
 
-  double _tileAspectRatio(double width) {
-    if (width < 360) return 0.82;
-    if (width < 600) return 0.92;
-    if (width < 900) return 1.12;
-    return 1.35;
-  }
-
   Widget _metricGrid(
     BuildContext context,
     List<Widget> children, {
     required double width,
   }) {
-    return GridView.count(
+    // A fixed tile height avoids text-dependent RenderFlex overflows on phones.
+    return GridView.builder(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
-      crossAxisCount: _columnsFor(width),
-      childAspectRatio: _tileAspectRatio(width),
-      crossAxisSpacing: 12,
-      mainAxisSpacing: 12,
-      children: children,
+      itemCount: children.length,
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: _columnsFor(width),
+        mainAxisExtent: width < 600 ? 170 : 150,
+        crossAxisSpacing: 12,
+        mainAxisSpacing: 12,
+      ),
+      itemBuilder: (context, index) => children[index],
     );
   }
 
