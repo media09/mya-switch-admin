@@ -141,10 +141,11 @@ class _AdminNavigationScaffoldState extends State<AdminNavigationScaffold>
                       .animate(_controller),
               child: FadeTransition(
                 opacity: _fadeAnimation,
-                child: Container(
-                  width: _isCollapsed ? 70 : sidebarWidth,
+                child: Material(
                   color: const Color(0xFF1A1A1A),
-                  child: Column(
+                  child: Container(
+                    width: _isCollapsed ? 70 : sidebarWidth,
+                    child: Column(
                     children: [
                       // Header
                       Container(
@@ -289,6 +290,7 @@ class _AdminNavigationScaffoldState extends State<AdminNavigationScaffold>
                       ),
                       const SizedBox(height: 50),
                     ],
+                    ),
                   ),
                 ),
               ),
