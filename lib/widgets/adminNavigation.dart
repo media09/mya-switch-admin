@@ -77,11 +77,11 @@ class _AdminNavigationScaffoldState extends State<AdminNavigationScaffold>
 
   void _navigateTo(int index) {
     setState(() => _selectedIndex = index);
-    Navigator.pushReplacementNamed(context, _navItems[index].route);
+    Navigator.pushNamed(context, _navItems[index].route);
   }
 
   void _navigateToCustom(String route) {
-    Navigator.pushReplacementNamed(context, route);
+    Navigator.pushNamed(context, route);
   }
 
   Future<void> _logout() async {
