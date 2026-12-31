@@ -53,17 +53,35 @@ class _AdminOperationsPageState extends State<AdminOperationsPage> {
   }
 
   Future<String?> _ask(String title, String label, {bool required = false}) async {
-    final controller = TextEditingController();
-    final value = await showDialog<String>(context: context, builder: (ctx) => AlertDialog(
-      title: Text(title),
-      content: TextField(controller: controller, maxLines: 3, decoration: InputDecoration(labelText: label, border: const OutlineInputBorder())),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-        FilledButton(onPressed: () => Navigator.pop(ctx, controller.text.trim()), child: const Text('Confirm')),
-      ],
-    ));
-    controller.dispose();
-    if (value == null || (required && value.isEmpty)) return null;
+    // Keep input state inside the dialog route. Disposing a controller as soon
+    // as showDialog completes can race the route's reverse transition and leave
+    // its TextField using a disposed controller (red-screen assertion).
+    var input = '';
+    final value = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(title),
+        content: TextField(
+          maxLines: 3,
+          onChanged: (text) => input = text,
+          decoration: InputDecoration(
+            labelText: label,
+            border: const OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, input.trim()),
+            child: const Text('Confirm'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || value == null || (required && value.isEmpty)) return null;
     return value;
   }
 
