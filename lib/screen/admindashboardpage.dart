@@ -77,7 +77,7 @@ class _SuperAdminDashboardState extends State<SuperAdminDashboard> {
     return Card(
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () => Navigator.pushReplacementNamed(context, route),
+        onTap: () => Navigator.pushNamed(context, route),
         child: Padding(
           padding: const EdgeInsets.all(12),
           child: Column(
