@@ -106,13 +106,11 @@ class _SuperAdminDashboardState extends State<SuperAdminDashboard> {
                 ),
               ),
               const SizedBox(height: 3),
-              Flexible(
-                child: Text(
-                  title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelLarge,
-                ),
+              Text(
+                title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelLarge,
               ),
             ],
           ),
@@ -139,7 +137,7 @@ class _SuperAdminDashboardState extends State<SuperAdminDashboard> {
       itemCount: children.length,
       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: _columnsFor(width),
-        mainAxisExtent: width < 600 ? 170 : 150,
+        mainAxisExtent: width < 600 ? 190 : 170,
         crossAxisSpacing: 12,
         mainAxisSpacing: 12,
       ),
