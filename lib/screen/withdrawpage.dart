@@ -217,15 +217,15 @@ class _WithdrawPageTransState extends State<WithdrawPageTrans> {
                                               ? PopupMenuButton<String>(
                                                   icon: const Icon(Icons.more_vert, color: Colors.orange),
                                                   onSelected: (value) async {
-                                                    if (value == 'approve' || value == 'reject') {
+                                                    if (value == 'approve') {
                                                       await firestore.collection('withdrawals').doc(doc.id).update({
-                                                        'status': value == 'approve' ? 'approved' : 'rejected',
+                                                        'status': 'approved',
                                                       });
                                                     }
                                                   },
                                                   itemBuilder: (context) => const [
                                                     PopupMenuItem(value: 'approve', child: Text('Approve')),
-                                                    PopupMenuItem(value: 'reject', child: Text('Reject')),
+                                                    
                                                   ],
                                                 )
                                               : const SizedBox(),
@@ -295,15 +295,15 @@ class _WithdrawPageTransState extends State<WithdrawPageTrans> {
                                         PopupMenuButton<String>(
                                           icon: const Icon(Icons.more_vert, color: Colors.orange),
                                           onSelected: (value) async {
-                                            if (value == 'approve' || value == 'reject') {
-                                              await firestore.collection('withdrawals').doc(doc.id).update({
-                                                'status': value == 'approve' ? 'approved' : 'rejected',
-                                              });
-                                            }
+                                            if (value == 'approve') {
+                                                      await firestore.collection('withdrawals').doc(doc.id).update({
+                                                        'status': 'approved',
+                                                      });
+                                                    }
                                           },
                                           itemBuilder: (context) => const [
                                             PopupMenuItem(value: 'approve', child: Text('Approve')),
-                                            PopupMenuItem(value: 'reject', child: Text('Reject')),
+                                            
                                           ],
                                         ),
                                     ],
